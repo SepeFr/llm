@@ -1,0 +1,31 @@
+device: cuda; autocast dtype: torch.float16
+trainable parameters: 146,495,872 (146.496M)
+position encoding: local=RoPE; global=NoPE
+attention layout: GGLLLGLLLGLLLGLLLG
+attention windows: local=256; global/context=2048
+MLP hidden width (d_ff): 2816
+learned attention sinks: 0 (disabled)
+attention output gate: elementwise (bias=False)
+optimizer muon: 87,736,320 parameters; peak_lr=0.0008; decay=0.1
+optimizer adamw: 58,759,552 parameters; peak_lr=0.0006; decay=0.0
+effective tokens/update: 163,840
+stable LR: 14 steps (2,293,760 predicted tokens; requested 2,293,760)
+data mix starts: step 10 after 1,638,400 tokens
+decay:   6 steps (983,040 predicted tokens; requested 983,040)
+total:   20 steps (3,276,800 predicted tokens)
+warmup:  4 steps (655,360 predicted tokens; requested 655,360) -> peak LR 6.00e-04
+uniform-prediction NLL baseline: log(V)=10.3972
+sampled softmax (PR #360 schedule): step 0: P=10,240, step 12: P=14,336, step 14: full
+validation loss remains full-vocabulary cross entropy
+compiling model with torch.compile(mode='default') ...
+W1127 00:44:54.535000 1 .venv/lib/python3.12/site-packages/torch/_inductor/utils.py:1436] [0/0_1] Not enough SMs to use max_autotune_gemm mode
+step      1/20 | stable-L2          | tokens     0.2M | loss 9.3655 | lr 1.50e-04 | grad 1.29 | softmax P=10,240 | 1,967 tok/s | peak 6.41/6.45 GiB
+step      5/20 | stable-L2          | tokens     0.8M | loss 9.1417 | lr 6.00e-04 | grad 1.14 | softmax P=10,240 | 29,317 tok/s | peak 7.17/7.21 GiB
+step     10/20 | stable-L2          | tokens     1.6M | loss 8.6191 | lr 6.00e-04 | grad 0.84 | softmax P=10,240 | 29,010 tok/s | peak 7.17/7.21 GiB
+  validation L2 loss: 9.4137 | ppl 12254.90
+saved data-mixture branch checkpoint: runs/exp1_smoke_2B_isoparam/mix_start.pt
+saved common stage-1 branch checkpoint: runs/exp1_smoke_2B_isoparam/stage1_end.pt
+step     15/20 | decay-l3_mix_50    | tokens     2.5M | loss 8.4535 | lr 6.00e-04 | grad 1.07 | softmax full | 4,717 tok/s | peak 7.34/7.37 GiB
+step     20/20 | decay-l3_mix_50    | tokens     3.3M | loss 8.6841 | lr 0.00e+00 | grad 1.01 | softmax full | 23,239 tok/s | peak 7.34/7.37 GiB
+  validation L2 loss: 8.5797 | ppl 5322.77
+saved runs/exp1_smoke_2B_isoparam/final_l3_mix.pt

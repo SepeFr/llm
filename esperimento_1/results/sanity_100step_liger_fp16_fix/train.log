@@ -1,0 +1,37 @@
+device: cuda; autocast dtype: torch.float16
+trainable parameters: 146,496,016 (146.496M)
+position encoding: local=RoPE; global=NoPE
+attention layout: GGLLLGLLLGLLLGLLLG
+attention windows: local=256; global/context=2048
+MLP hidden width (d_ff): 3072
+learned attention sinks: 144 (one logit per head)
+attention output gate: none (bias=False)
+optimizer muon: 87,736,320 parameters; peak_lr=0.0008; decay=0.1
+optimizer adamw: 58,759,696 parameters; peak_lr=0.0006; decay=0.0
+effective tokens/update: 163,840
+stable LR: 80 steps (13,107,200 predicted tokens; requested 13,107,200)
+data mix starts: step 70 after 11,468,800 tokens
+decay:   20 steps (3,276,800 predicted tokens; requested 3,276,800)
+total:   100 steps (16,384,000 predicted tokens)
+warmup:  31 steps (5,079,040 predicted tokens; requested 5,000,000) -> peak LR 6.00e-04
+uniform-prediction NLL baseline: log(V)=10.3972
+sampled softmax (PR #360 schedule): step 0: P=10,240, step 57: P=14,336, step 80: full
+validation loss remains full-vocabulary cross entropy
+compiling model with torch.compile(mode='default') ...
+W1127 08:59:57.708000 1 .venv/lib/python3.12/site-packages/torch/_inductor/utils.py:1436] [0/0_1] Not enough SMs to use max_autotune_gemm mode
+step      1/100 | stable-L2          | tokens     0.2M | loss 9.3655 | lr 1.94e-05 | grad 1.29 | softmax P=10,240 | 2,194 tok/s | peak 5.57/5.61 GiB
+step     10/100 | stable-L2          | tokens     1.6M | loss 9.2348 | lr 1.94e-04 | grad 0.98 | softmax P=10,240 | 28,337 tok/s | peak 6.34/6.38 GiB
+step     20/100 | stable-L2          | tokens     3.3M | loss 8.7388 | lr 3.87e-04 | grad 0.82 | softmax P=10,240 | 27,935 tok/s | peak 6.34/6.38 GiB
+step     30/100 | stable-L2          | tokens     4.9M | loss 7.9704 | lr 5.81e-04 | grad 0.88 | softmax P=10,240 | 27,725 tok/s | peak 6.34/6.38 GiB
+step     40/100 | stable-L2          | tokens     6.6M | loss 6.9996 | lr 6.00e-04 | grad 0.75 | softmax P=10,240 | 27,657 tok/s | peak 6.34/6.38 GiB
+step     50/100 | stable-L2          | tokens     8.2M | loss 6.5621 | lr 6.00e-04 | grad 0.40 | softmax P=10,240 | 27,650 tok/s | peak 6.34/6.38 GiB
+  validation L2 loss: 6.8476 | ppl 941.64
+step     60/100 | stable-L2          | tokens     9.8M | loss 6.3798 | lr 6.00e-04 | grad 0.34 | softmax P=14,336 | 12,769 tok/s | peak 6.36/6.38 GiB
+step     70/100 | stable-L2          | tokens    11.5M | loss 6.3146 | lr 6.00e-04 | grad 0.26 | softmax P=14,336 | 26,636 tok/s | peak 6.36/6.38 GiB
+saved data-mixture branch checkpoint: runs/sanity_100step_liger_fp16_fix/mix_start.pt
+step     80/100 | stable-l3_mix_75   | tokens    13.1M | loss 6.2721 | lr 6.00e-04 | grad 0.29 | softmax P=14,336 | 25,898 tok/s | peak 6.36/6.38 GiB
+saved common stage-1 branch checkpoint: runs/sanity_100step_liger_fp16_fix/stage1_end.pt
+step     90/100 | decay-l3_mix_50    | tokens    14.7M | loss 6.3810 | lr 3.16e-04 | grad 0.25 | softmax full | 16,759 tok/s | peak 6.47/6.50 GiB
+step    100/100 | decay-l3_mix_50    | tokens    16.4M | loss 6.2984 | lr 0.00e+00 | grad 0.30 | softmax full | 22,458 tok/s | peak 6.47/6.50 GiB
+  validation L2 loss: 6.2921 | ppl 540.27
+saved runs/sanity_100step_liger_fp16_fix/final_l3_mix.pt

@@ -1,0 +1,223 @@
+device: cuda; autocast dtype: torch.float16
+trainable parameters: 146,496,016 (146.496M)
+position encoding: local=RoPE; global=NoPE
+attention layout: GGLLLGLLLGLLLGLLLG
+attention windows: local=256; global/context=2048
+MLP hidden width (d_ff): 3072
+learned attention sinks: 144 (one logit per head)
+attention output gate: none (bias=False)
+optimizer muon: 87,736,320 parameters; peak_lr=0.0008; decay=0.1
+optimizer adamw: 58,759,696 parameters; peak_lr=0.0006; decay=0.0
+effective tokens/update: 163,840
+stable LR: 1,282 steps (210,042,880 predicted tokens; requested 210,042,880)
+data mix starts: step 916 after 150,077,440 tokens
+decay:   550 steps (90,112,000 predicted tokens; requested 90,112,000)
+total:   1,832 steps (300,154,880 predicted tokens)
+warmup:  31 steps (5,079,040 predicted tokens; requested 5,000,000) -> peak LR 6.00e-04
+uniform-prediction NLL baseline: log(V)=10.3972
+sampled softmax (PR #360 schedule): step 0: P=10,240, step 1,045: P=14,336, step 1,282: full
+validation loss remains full-vocabulary cross entropy
+compiling model with torch.compile(mode='default') ...
+W1127 01:21:41.169000 1 .venv/lib/python3.12/site-packages/torch/_inductor/utils.py:1436] [0/0_1] Not enough SMs to use max_autotune_gemm mode
+step      1/1832 | stable-L2          | tokens     0.2M | loss 9.3655 | lr 1.94e-05 | grad 1.29 | softmax P=10,240 | 2,960 tok/s | peak 5.56/5.61 GiB
+step     10/1832 | stable-L2          | tokens     1.6M | loss 9.2368 | lr 1.94e-04 | grad 0.98 | softmax P=10,240 | 28,748 tok/s | peak 6.32/6.38 GiB
+step     20/1832 | stable-L2          | tokens     3.3M | loss 8.7551 | lr 3.87e-04 | grad 0.83 | softmax P=10,240 | 28,285 tok/s | peak 6.32/6.38 GiB
+step     30/1832 | stable-L2          | tokens     4.9M | loss 8.0597 | lr 5.81e-04 | grad 0.95 | softmax P=10,240 | 28,112 tok/s | peak 6.32/6.38 GiB
+step     40/1832 | stable-L2          | tokens     6.6M | loss 7.1933 | lr 6.00e-04 | grad 0.78 | softmax P=10,240 | 27,996 tok/s | peak 6.32/6.38 GiB
+step     50/1832 | stable-L2          | tokens     8.2M | loss 6.7444 | lr 6.00e-04 | grad 0.40 | softmax P=10,240 | 27,963 tok/s | peak 6.32/6.38 GiB
+step     60/1832 | stable-L2          | tokens     9.8M | loss 6.6474 | lr 6.00e-04 | grad 0.37 | softmax P=10,240 | 27,947 tok/s | peak 6.32/6.38 GiB
+step     70/1832 | stable-L2          | tokens    11.5M | loss 6.6809 | lr 6.00e-04 | grad 0.50 | softmax P=10,240 | 27,950 tok/s | peak 6.32/6.38 GiB
+step     80/1832 | stable-L2          | tokens    13.1M | loss 6.7534 | lr 6.00e-04 | grad 0.61 | softmax P=10,240 | 27,942 tok/s | peak 6.32/6.38 GiB
+step     90/1832 | stable-L2          | tokens    14.7M | loss 6.7899 | lr 6.00e-04 | grad 0.53 | softmax P=10,240 | 27,947 tok/s | peak 6.32/6.38 GiB
+step    100/1832 | stable-L2          | tokens    16.4M | loss 6.8574 | lr 6.00e-04 | grad 0.60 | softmax P=10,240 | 27,940 tok/s | peak 6.32/6.38 GiB
+step    110/1832 | stable-L2          | tokens    18.0M | loss 6.8989 | lr 6.00e-04 | grad 0.76 | softmax P=10,240 | 27,942 tok/s | peak 6.32/6.38 GiB
+step    120/1832 | stable-L2          | tokens    19.7M | loss 6.9004 | lr 6.00e-04 | grad 0.61 | softmax P=10,240 | 27,943 tok/s | peak 6.32/6.38 GiB
+  validation L2 loss: 7.1065 | ppl 1219.84
+step    130/1832 | stable-L2          | tokens    21.3M | loss 6.9840 | lr 6.00e-04 | grad 0.63 | softmax P=10,240 | 25,487 tok/s | peak 6.32/6.38 GiB
+step    140/1832 | stable-L2          | tokens    22.9M | loss 7.0384 | lr 6.00e-04 | grad 0.68 | softmax P=10,240 | 27,933 tok/s | peak 6.32/6.38 GiB
+step    150/1832 | stable-L2          | tokens    24.6M | loss 7.0883 | lr 6.00e-04 | grad 0.85 | softmax P=10,240 | 27,939 tok/s | peak 6.32/6.38 GiB
+step    160/1832 | stable-L2          | tokens    26.2M | loss 7.1886 | lr 6.00e-04 | grad 0.93 | softmax P=10,240 | 27,938 tok/s | peak 6.32/6.38 GiB
+step    170/1832 | stable-L2          | tokens    27.9M | loss 7.1686 | lr 6.00e-04 | grad 0.93 | softmax P=10,240 | 27,935 tok/s | peak 6.32/6.38 GiB
+step    180/1832 | stable-L2          | tokens    29.5M | loss 7.2659 | lr 6.00e-04 | grad 0.92 | softmax P=10,240 | 27,936 tok/s | peak 6.32/6.38 GiB
+step    190/1832 | stable-L2          | tokens    31.1M | loss 7.3319 | lr 6.00e-04 | grad 0.87 | softmax P=10,240 | 27,937 tok/s | peak 6.32/6.38 GiB
+step    200/1832 | stable-L2          | tokens    32.8M | loss 7.4907 | lr 6.00e-04 | grad 0.94 | softmax P=10,240 | 27,931 tok/s | peak 6.32/6.38 GiB
+step    210/1832 | stable-L2          | tokens    34.4M | loss 7.4106 | lr 6.00e-04 | grad 1.13 | softmax P=10,240 | 27,937 tok/s | peak 6.32/6.38 GiB
+step    220/1832 | stable-L2          | tokens    36.0M | loss 7.4704 | lr 6.00e-04 | grad 1.03 | softmax P=10,240 | 27,860 tok/s | peak 6.32/6.38 GiB
+step    230/1832 | stable-L2          | tokens    37.7M | loss 7.4446 | lr 6.00e-04 | grad 1.14 | softmax P=10,240 | 27,941 tok/s | peak 6.32/6.38 GiB
+step    240/1832 | stable-L2          | tokens    39.3M | loss 7.5300 | lr 6.00e-04 | grad 1.02 | softmax P=10,240 | 27,933 tok/s | peak 6.32/6.38 GiB
+step    250/1832 | stable-L2          | tokens    41.0M | loss 7.5301 | lr 6.00e-04 | grad 1.03 | softmax P=10,240 | 27,937 tok/s | peak 6.32/6.38 GiB
+  validation L2 loss: 7.7221 | ppl 2257.77
+step    260/1832 | stable-L2          | tokens    42.6M | loss 7.5693 | lr 6.00e-04 | grad 1.21 | softmax P=10,240 | 24,994 tok/s | peak 6.32/6.38 GiB
+step    270/1832 | stable-L2          | tokens    44.2M | loss 7.6995 | lr 6.00e-04 | grad 1.03 | softmax P=10,240 | 27,937 tok/s | peak 6.32/6.38 GiB
+step    280/1832 | stable-L2          | tokens    45.9M | loss 7.7551 | lr 6.00e-04 | grad 1.20 | softmax P=10,240 | 27,938 tok/s | peak 6.32/6.38 GiB
+step    290/1832 | stable-L2          | tokens    47.5M | loss 7.7726 | lr 6.00e-04 | grad 1.34 | softmax P=10,240 | 27,938 tok/s | peak 6.32/6.38 GiB
+step    300/1832 | stable-L2          | tokens    49.2M | loss 7.7803 | lr 6.00e-04 | grad 1.28 | softmax P=10,240 | 27,936 tok/s | peak 6.32/6.38 GiB
+step    310/1832 | stable-L2          | tokens    50.8M | loss 7.8618 | lr 6.00e-04 | grad 1.41 | softmax P=10,240 | 27,932 tok/s | peak 6.32/6.38 GiB
+step    320/1832 | stable-L2          | tokens    52.4M | loss 7.8983 | lr 6.00e-04 | grad 1.30 | softmax P=10,240 | 27,935 tok/s | peak 6.32/6.38 GiB
+step    330/1832 | stable-L2          | tokens    54.1M | loss 7.9438 | lr 6.00e-04 | grad 1.34 | softmax P=10,240 | 27,938 tok/s | peak 6.32/6.38 GiB
+step    340/1832 | stable-L2          | tokens    55.7M | loss 8.0841 | lr 6.00e-04 | grad 1.23 | softmax P=10,240 | 27,937 tok/s | peak 6.32/6.38 GiB
+step    350/1832 | stable-L2          | tokens    57.3M | loss 8.0624 | lr 6.00e-04 | grad 1.21 | softmax P=10,240 | 27,938 tok/s | peak 6.32/6.38 GiB
+step    360/1832 | stable-L2          | tokens    59.0M | loss 8.0860 | lr 6.00e-04 | grad 1.42 | softmax P=10,240 | 27,939 tok/s | peak 6.32/6.38 GiB
+step    370/1832 | stable-L2          | tokens    60.6M | loss 8.1779 | lr 6.00e-04 | grad 1.36 | softmax P=10,240 | 27,940 tok/s | peak 6.32/6.38 GiB
+  validation L2 loss: 8.2578 | ppl 3857.77
+step    380/1832 | stable-L2          | tokens    62.3M | loss 8.2397 | lr 6.00e-04 | grad 1.78 | softmax P=10,240 | 25,530 tok/s | peak 6.32/6.38 GiB
+step    390/1832 | stable-L2          | tokens    63.9M | loss 8.2466 | lr 6.00e-04 | grad 1.46 | softmax P=10,240 | 27,942 tok/s | peak 6.32/6.38 GiB
+step    400/1832 | stable-L2          | tokens    65.5M | loss 8.3306 | lr 6.00e-04 | grad 1.67 | softmax P=10,240 | 27,935 tok/s | peak 6.32/6.38 GiB
+step    410/1832 | stable-L2          | tokens    67.2M | loss 8.3183 | lr 6.00e-04 | grad 1.91 | softmax P=10,240 | 27,944 tok/s | peak 6.32/6.38 GiB
+step    420/1832 | stable-L2          | tokens    68.8M | loss 8.5513 | lr 6.00e-04 | grad 2.06 | softmax P=10,240 | 27,940 tok/s | peak 6.32/6.38 GiB
+step    430/1832 | stable-L2          | tokens    70.5M | loss 8.5817 | lr 6.00e-04 | grad 1.39 | softmax P=10,240 | 27,939 tok/s | peak 6.32/6.38 GiB
+step    440/1832 | stable-L2          | tokens    72.1M | loss 8.5062 | lr 6.00e-04 | grad 1.47 | softmax P=10,240 | 27,942 tok/s | peak 6.32/6.38 GiB
+step    450/1832 | stable-L2          | tokens    73.7M | loss 8.6646 | lr 6.00e-04 | grad 1.61 | softmax P=10,240 | 27,932 tok/s | peak 6.32/6.38 GiB
+step    460/1832 | stable-L2          | tokens    75.4M | loss 8.5584 | lr 6.00e-04 | grad 1.60 | softmax P=10,240 | 27,931 tok/s | peak 6.32/6.38 GiB
+step    470/1832 | stable-L2          | tokens    77.0M | loss 8.5994 | lr 6.00e-04 | grad 1.52 | softmax P=10,240 | 27,935 tok/s | peak 6.32/6.38 GiB
+step    480/1832 | stable-L2          | tokens    78.6M | loss 8.6928 | lr 6.00e-04 | grad 1.52 | softmax P=10,240 | 27,941 tok/s | peak 6.32/6.38 GiB
+step    490/1832 | stable-L2          | tokens    80.3M | loss 8.6973 | lr 6.00e-04 | grad 1.49 | softmax P=10,240 | 27,941 tok/s | peak 6.32/6.38 GiB
+step    500/1832 | stable-L2          | tokens    81.9M | loss 8.8233 | lr 6.00e-04 | grad 1.63 | softmax P=10,240 | 27,944 tok/s | peak 6.32/6.38 GiB
+  validation L2 loss: 8.9126 | ppl 7425.02
+step    510/1832 | stable-L2          | tokens    83.6M | loss 8.8259 | lr 6.00e-04 | grad 1.91 | softmax P=10,240 | 24,861 tok/s | peak 6.32/6.38 GiB
+step    520/1832 | stable-L2          | tokens    85.2M | loss 8.8689 | lr 6.00e-04 | grad 1.62 | softmax P=10,240 | 27,947 tok/s | peak 6.32/6.38 GiB
+step    530/1832 | stable-L2          | tokens    86.8M | loss 8.8215 | lr 6.00e-04 | grad 1.70 | softmax P=10,240 | 27,937 tok/s | peak 6.32/6.38 GiB
+step    540/1832 | stable-L2          | tokens    88.5M | loss 8.9040 | lr 6.00e-04 | grad 1.53 | softmax P=10,240 | 27,872 tok/s | peak 6.32/6.38 GiB
+step    550/1832 | stable-L2          | tokens    90.1M | loss 8.9349 | lr 6.00e-04 | grad 1.96 | softmax P=10,240 | 27,931 tok/s | peak 6.32/6.38 GiB
+step    560/1832 | stable-L2          | tokens    91.8M | loss 8.9961 | lr 6.00e-04 | grad 1.57 | softmax P=10,240 | 27,926 tok/s | peak 6.32/6.38 GiB
+step    570/1832 | stable-L2          | tokens    93.4M | loss 9.2560 | lr 6.00e-04 | grad 2.23 | softmax P=10,240 | 27,922 tok/s | peak 6.32/6.38 GiB
+step    580/1832 | stable-L2          | tokens    95.0M | loss 9.1370 | lr 6.00e-04 | grad 1.59 | softmax P=10,240 | 27,926 tok/s | peak 6.32/6.38 GiB
+step    590/1832 | stable-L2          | tokens    96.7M | loss 9.3227 | lr 6.00e-04 | grad 1.80 | softmax P=10,240 | 27,931 tok/s | peak 6.32/6.38 GiB
+step    600/1832 | stable-L2          | tokens    98.3M | loss 9.2922 | lr 6.00e-04 | grad 1.66 | softmax P=10,240 | 27,934 tok/s | peak 6.32/6.38 GiB
+step    610/1832 | stable-L2          | tokens    99.9M | loss 9.3559 | lr 6.00e-04 | grad 1.83 | softmax P=10,240 | 27,944 tok/s | peak 6.32/6.38 GiB
+step    620/1832 | stable-L2          | tokens   101.6M | loss 9.5431 | lr 6.00e-04 | grad 2.44 | softmax P=10,240 | 27,942 tok/s | peak 6.32/6.38 GiB
+  validation L2 loss: 9.3556 | ppl 11563.82
+step    630/1832 | stable-L2          | tokens   103.2M | loss 9.6363 | lr 6.00e-04 | grad 1.89 | softmax P=10,240 | 25,527 tok/s | peak 6.32/6.38 GiB
+step    640/1832 | stable-L2          | tokens   104.9M | loss 9.5788 | lr 6.00e-04 | grad 2.37 | softmax P=10,240 | 27,946 tok/s | peak 6.32/6.38 GiB
+step    650/1832 | stable-L2          | tokens   106.5M | loss 9.5120 | lr 6.00e-04 | grad 1.66 | softmax P=10,240 | 27,949 tok/s | peak 6.32/6.38 GiB
+step    660/1832 | stable-L2          | tokens   108.1M | loss 9.6482 | lr 6.00e-04 | grad 1.99 | softmax P=10,240 | 27,953 tok/s | peak 6.32/6.38 GiB
+step    670/1832 | stable-L2          | tokens   109.8M | loss 9.7223 | lr 6.00e-04 | grad 2.32 | softmax P=10,240 | 27,950 tok/s | peak 6.32/6.38 GiB
+step    680/1832 | stable-L2          | tokens   111.4M | loss 9.7748 | lr 6.00e-04 | grad 2.17 | softmax P=10,240 | 27,952 tok/s | peak 6.32/6.38 GiB
+step    690/1832 | stable-L2          | tokens   113.0M | loss 9.7597 | lr 6.00e-04 | grad 2.12 | softmax P=10,240 | 27,946 tok/s | peak 6.32/6.38 GiB
+step    700/1832 | stable-L2          | tokens   114.7M | loss 9.8084 | lr 6.00e-04 | grad 2.04 | softmax P=10,240 | 27,949 tok/s | peak 6.32/6.38 GiB
+step    710/1832 | stable-L2          | tokens   116.3M | loss 9.8898 | lr 6.00e-04 | grad 2.27 | softmax P=10,240 | 27,943 tok/s | peak 6.32/6.38 GiB
+step    720/1832 | stable-L2          | tokens   118.0M | loss 9.9157 | lr 6.00e-04 | grad 2.18 | softmax P=10,240 | 27,950 tok/s | peak 6.32/6.38 GiB
+step    730/1832 | stable-L2          | tokens   119.6M | loss 10.0087 | lr 6.00e-04 | grad 1.92 | softmax P=10,240 | 27,943 tok/s | peak 6.32/6.38 GiB
+step    740/1832 | stable-L2          | tokens   121.2M | loss 10.1400 | lr 6.00e-04 | grad 2.38 | softmax P=10,240 | 27,953 tok/s | peak 6.32/6.38 GiB
+step    750/1832 | stable-L2          | tokens   122.9M | loss 10.3644 | lr 6.00e-04 | grad 2.86 | softmax P=10,240 | 27,945 tok/s | peak 6.32/6.38 GiB
+  validation L2 loss: 10.2223 | ppl 27509.10
+step    760/1832 | stable-L2          | tokens   124.5M | loss 10.4192 | lr 6.00e-04 | grad 2.11 | softmax P=10,240 | 24,854 tok/s | peak 6.32/6.38 GiB
+step    770/1832 | stable-L2          | tokens   126.2M | loss 10.5257 | lr 6.00e-04 | grad 2.65 | softmax P=10,240 | 27,959 tok/s | peak 6.32/6.38 GiB
+step    780/1832 | stable-L2          | tokens   127.8M | loss 10.3863 | lr 6.00e-04 | grad 2.19 | softmax P=10,240 | 27,952 tok/s | peak 6.32/6.38 GiB
+step    790/1832 | stable-L2          | tokens   129.4M | loss 10.6187 | lr 6.00e-04 | grad 2.58 | softmax P=10,240 | 27,946 tok/s | peak 6.32/6.38 GiB
+step    800/1832 | stable-L2          | tokens   131.1M | loss 10.8701 | lr 6.00e-04 | grad 2.51 | softmax P=10,240 | 27,951 tok/s | peak 6.32/6.38 GiB
+step    810/1832 | stable-L2          | tokens   132.7M | loss 10.6911 | lr 6.00e-04 | grad 2.34 | softmax P=10,240 | 27,955 tok/s | peak 6.32/6.38 GiB
+step    820/1832 | stable-L2          | tokens   134.3M | loss 10.5994 | lr 6.00e-04 | grad 2.89 | softmax P=10,240 | 27,948 tok/s | peak 6.32/6.38 GiB
+step    830/1832 | stable-L2          | tokens   136.0M | loss 10.7985 | lr 6.00e-04 | grad 2.56 | softmax P=10,240 | 27,950 tok/s | peak 6.32/6.38 GiB
+step    840/1832 | stable-L2          | tokens   137.6M | loss 10.6368 | lr 6.00e-04 | grad 2.66 | softmax P=10,240 | 27,952 tok/s | peak 6.32/6.38 GiB
+step    850/1832 | stable-L2          | tokens   139.3M | loss 10.8826 | lr 6.00e-04 | grad 2.45 | softmax P=10,240 | 27,878 tok/s | peak 6.32/6.38 GiB
+step    860/1832 | stable-L2          | tokens   140.9M | loss 10.9599 | lr 6.00e-04 | grad 2.50 | softmax P=10,240 | 27,956 tok/s | peak 6.32/6.38 GiB
+step    870/1832 | stable-L2          | tokens   142.5M | loss 10.9336 | lr 6.00e-04 | grad 2.63 | softmax P=10,240 | 27,953 tok/s | peak 6.32/6.38 GiB
+  validation L2 loss: 11.1121 | ppl 66975.08
+step    880/1832 | stable-L2          | tokens   144.2M | loss 11.1497 | lr 6.00e-04 | grad 2.85 | softmax P=10,240 | 25,542 tok/s | peak 6.32/6.38 GiB
+step    890/1832 | stable-L2          | tokens   145.8M | loss 11.3075 | lr 6.00e-04 | grad 3.63 | softmax P=10,240 | 27,954 tok/s | peak 6.32/6.38 GiB
+step    900/1832 | stable-L2          | tokens   147.5M | loss 11.3128 | lr 6.00e-04 | grad 3.06 | softmax P=10,240 | 27,953 tok/s | peak 6.32/6.38 GiB
+step    910/1832 | stable-L2          | tokens   149.1M | loss 11.0653 | lr 6.00e-04 | grad 2.87 | softmax P=10,240 | 27,958 tok/s | peak 6.32/6.38 GiB
+saved data-mixture branch checkpoint: runs/pilot_300m_control/mix_start.pt
+step    920/1832 | stable-l3_mix_75   | tokens   150.7M | loss 11.5266 | lr 6.00e-04 | grad 3.47 | softmax P=10,240 | 27,332 tok/s | peak 6.32/6.38 GiB
+step    930/1832 | stable-l3_mix_75   | tokens   152.4M | loss 11.9178 | lr 6.00e-04 | grad 3.07 | softmax P=10,240 | 27,970 tok/s | peak 6.32/6.38 GiB
+step    940/1832 | stable-l3_mix_75   | tokens   154.0M | loss 11.8811 | lr 6.00e-04 | grad 4.57 | softmax P=10,240 | 27,961 tok/s | peak 6.32/6.38 GiB
+step    950/1832 | stable-l3_mix_75   | tokens   155.6M | loss 11.8570 | lr 6.00e-04 | grad 2.84 | softmax P=10,240 | 27,951 tok/s | peak 6.32/6.38 GiB
+step    960/1832 | stable-l3_mix_75   | tokens   157.3M | loss 11.8255 | lr 6.00e-04 | grad 4.65 | softmax P=10,240 | 27,948 tok/s | peak 6.32/6.38 GiB
+step    970/1832 | stable-l3_mix_75   | tokens   158.9M | loss 11.8965 | lr 6.00e-04 | grad 3.80 | softmax P=10,240 | 27,954 tok/s | peak 6.32/6.38 GiB
+step    980/1832 | stable-l3_mix_75   | tokens   160.6M | loss 11.7021 | lr 6.00e-04 | grad 4.36 | softmax P=10,240 | 27,955 tok/s | peak 6.32/6.38 GiB
+step    990/1832 | stable-l3_mix_75   | tokens   162.2M | loss 11.6408 | lr 6.00e-04 | grad 5.07 | softmax P=10,240 | 27,957 tok/s | peak 6.32/6.38 GiB
+step   1000/1832 | stable-l3_mix_75   | tokens   163.8M | loss 11.8622 | lr 6.00e-04 | grad 3.13 | softmax P=10,240 | 27,961 tok/s | peak 6.32/6.38 GiB
+  validation L2 loss: 11.7329 | ppl 124604.47
+step   1010/1832 | stable-l3_mix_75   | tokens   165.5M | loss 11.8901 | lr 6.00e-04 | grad 3.43 | softmax P=10,240 | 24,683 tok/s | peak 6.32/6.38 GiB
+step   1020/1832 | stable-l3_mix_75   | tokens   167.1M | loss 11.9464 | lr 6.00e-04 | grad 3.20 | softmax P=10,240 | 27,963 tok/s | peak 6.32/6.38 GiB
+step   1030/1832 | stable-l3_mix_75   | tokens   168.8M | loss 11.7546 | lr 6.00e-04 | grad 4.39 | softmax P=10,240 | 27,963 tok/s | peak 6.32/6.38 GiB
+step   1040/1832 | stable-l3_mix_75   | tokens   170.4M | loss 12.2355 | lr 6.00e-04 | grad 4.06 | softmax P=10,240 | 27,968 tok/s | peak 6.32/6.38 GiB
+step   1050/1832 | stable-l3_mix_75   | tokens   172.0M | loss 12.1601 | lr 6.00e-04 | grad 3.45 | softmax P=14,336 | 13,372 tok/s | peak 6.33/6.38 GiB
+step   1060/1832 | stable-l3_mix_75   | tokens   173.7M | loss 12.5740 | lr 6.00e-04 | grad 6.04 | softmax P=14,336 | 27,171 tok/s | peak 6.33/6.38 GiB
+step   1070/1832 | stable-l3_mix_75   | tokens   175.3M | loss 12.4882 | lr 6.00e-04 | grad 3.60 | softmax P=14,336 | 27,020 tok/s | peak 6.33/6.38 GiB
+step   1080/1832 | stable-l3_mix_75   | tokens   176.9M | loss 12.6203 | lr 6.00e-04 | grad 3.22 | softmax P=14,336 | 27,001 tok/s | peak 6.33/6.38 GiB
+step   1090/1832 | stable-l3_mix_75   | tokens   178.6M | loss 12.8166 | lr 6.00e-04 | grad 4.90 | softmax P=14,336 | 27,000 tok/s | peak 6.33/6.38 GiB
+step   1100/1832 | stable-l3_mix_75   | tokens   180.2M | loss 12.9938 | lr 6.00e-04 | grad 4.10 | softmax P=14,336 | 27,000 tok/s | peak 6.33/6.38 GiB
+step   1110/1832 | stable-l3_mix_75   | tokens   181.9M | loss 12.9065 | lr 6.00e-04 | grad 4.46 | softmax P=14,336 | 26,998 tok/s | peak 6.33/6.38 GiB
+step   1120/1832 | stable-l3_mix_75   | tokens   183.5M | loss 12.9522 | lr 6.00e-04 | grad 3.93 | softmax P=14,336 | 26,997 tok/s | peak 6.33/6.38 GiB
+  validation L2 loss: 12.5576 | ppl 284253.62
+step   1130/1832 | stable-l3_mix_75   | tokens   185.1M | loss 12.9476 | lr 6.00e-04 | grad 3.33 | softmax P=14,336 | 24,737 tok/s | peak 6.33/6.38 GiB
+step   1140/1832 | stable-l3_mix_75   | tokens   186.8M | loss 13.0182 | lr 6.00e-04 | grad 4.04 | softmax P=14,336 | 27,003 tok/s | peak 6.33/6.38 GiB
+step   1150/1832 | stable-l3_mix_75   | tokens   188.4M | loss 13.3366 | lr 6.00e-04 | grad 4.25 | softmax P=14,336 | 27,009 tok/s | peak 6.33/6.38 GiB
+step   1160/1832 | stable-l3_mix_75   | tokens   190.1M | loss 13.4623 | lr 6.00e-04 | grad 3.58 | softmax P=14,336 | 27,009 tok/s | peak 6.33/6.38 GiB
+step   1170/1832 | stable-l3_mix_75   | tokens   191.7M | loss 13.2997 | lr 6.00e-04 | grad 3.83 | softmax P=14,336 | 27,008 tok/s | peak 6.33/6.38 GiB
+step   1180/1832 | stable-l3_mix_75   | tokens   193.3M | loss 13.3162 | lr 6.00e-04 | grad 3.38 | softmax P=14,336 | 27,010 tok/s | peak 6.33/6.38 GiB
+step   1190/1832 | stable-l3_mix_75   | tokens   195.0M | loss 13.5935 | lr 6.00e-04 | grad 3.16 | softmax P=14,336 | 27,010 tok/s | peak 6.33/6.38 GiB
+step   1200/1832 | stable-l3_mix_75   | tokens   196.6M | loss 13.3574 | lr 6.00e-04 | grad 3.86 | softmax P=14,336 | 27,014 tok/s | peak 6.33/6.38 GiB
+step   1210/1832 | stable-l3_mix_75   | tokens   198.2M | loss 13.5295 | lr 6.00e-04 | grad 4.33 | softmax P=14,336 | 27,014 tok/s | peak 6.33/6.38 GiB
+step   1220/1832 | stable-l3_mix_75   | tokens   199.9M | loss 13.6094 | lr 6.00e-04 | grad 3.53 | softmax P=14,336 | 27,018 tok/s | peak 6.33/6.38 GiB
+step   1230/1832 | stable-l3_mix_75   | tokens   201.5M | loss 14.0840 | lr 6.00e-04 | grad 3.51 | softmax P=14,336 | 27,017 tok/s | peak 6.33/6.38 GiB
+step   1240/1832 | stable-l3_mix_75   | tokens   203.2M | loss 13.6790 | lr 6.00e-04 | grad 3.97 | softmax P=14,336 | 27,017 tok/s | peak 6.33/6.38 GiB
+step   1250/1832 | stable-l3_mix_75   | tokens   204.8M | loss 13.8176 | lr 6.00e-04 | grad 3.60 | softmax P=14,336 | 27,020 tok/s | peak 6.33/6.38 GiB
+  validation L2 loss: 13.8519 | ppl 1037023.09
+step   1260/1832 | stable-l3_mix_75   | tokens   206.4M | loss 14.1359 | lr 6.00e-04 | grad 3.72 | softmax P=14,336 | 24,132 tok/s | peak 6.33/6.38 GiB
+step   1270/1832 | stable-l3_mix_75   | tokens   208.1M | loss 14.1971 | lr 6.00e-04 | grad 3.52 | softmax P=14,336 | 27,027 tok/s | peak 6.33/6.38 GiB
+step   1280/1832 | stable-l3_mix_75   | tokens   209.7M | loss 14.1275 | lr 6.00e-04 | grad 4.10 | softmax P=14,336 | 27,024 tok/s | peak 6.33/6.38 GiB
+saved common stage-1 branch checkpoint: runs/pilot_300m_control/stage1_end.pt
+step   1290/1832 | decay-l3_mix_50    | tokens   211.4M | loss 15.3555 | lr 5.92e-04 | grad 4.69 | softmax full | 14,034 tok/s | peak 6.47/6.50 GiB
+step   1300/1832 | decay-l3_mix_50    | tokens   213.0M | loss 15.9268 | lr 5.81e-04 | grad 4.36 | softmax full | 22,616 tok/s | peak 6.47/6.50 GiB
+step   1310/1832 | decay-l3_mix_50    | tokens   214.6M | loss 15.5414 | lr 5.70e-04 | grad 4.09 | softmax full | 22,541 tok/s | peak 6.47/6.50 GiB
+step   1320/1832 | decay-l3_mix_50    | tokens   216.3M | loss 15.3757 | lr 5.60e-04 | grad 4.11 | softmax full | 22,542 tok/s | peak 6.47/6.50 GiB
+step   1330/1832 | decay-l3_mix_50    | tokens   217.9M | loss 15.4526 | lr 5.49e-04 | grad 3.60 | softmax full | 22,540 tok/s | peak 6.47/6.50 GiB
+step   1340/1832 | decay-l3_mix_50    | tokens   219.5M | loss 15.7371 | lr 5.38e-04 | grad 6.65 | softmax full | 22,541 tok/s | peak 6.47/6.50 GiB
+step   1350/1832 | decay-l3_mix_50    | tokens   221.2M | loss 15.8478 | lr 5.27e-04 | grad 4.12 | softmax full | 22,546 tok/s | peak 6.47/6.50 GiB
+step   1360/1832 | decay-l3_mix_50    | tokens   222.8M | loss 16.4714 | lr 5.16e-04 | grad 3.90 | softmax full | 22,545 tok/s | peak 6.47/6.50 GiB
+step   1370/1832 | decay-l3_mix_50    | tokens   224.5M | loss 15.7890 | lr 5.05e-04 | grad 4.60 | softmax full | 22,544 tok/s | peak 6.47/6.50 GiB
+  validation L2 loss: 16.1153 | ppl 9972396.37
+step   1380/1832 | decay-l3_mix_50    | tokens   226.1M | loss 16.4834 | lr 4.94e-04 | grad 4.69 | softmax full | 20,947 tok/s | peak 6.47/6.50 GiB
+step   1390/1832 | decay-l3_mix_50    | tokens   227.7M | loss 16.4920 | lr 4.83e-04 | grad 4.83 | softmax full | 22,545 tok/s | peak 6.47/6.50 GiB
+step   1400/1832 | decay-l3_mix_50    | tokens   229.4M | loss 16.4615 | lr 4.72e-04 | grad 4.78 | softmax full | 22,547 tok/s | peak 6.47/6.50 GiB
+step   1410/1832 | decay-l3_mix_50    | tokens   231.0M | loss 16.6516 | lr 4.61e-04 | grad 4.37 | softmax full | 22,549 tok/s | peak 6.47/6.50 GiB
+step   1420/1832 | decay-l3_mix_50    | tokens   232.7M | loss 16.6999 | lr 4.50e-04 | grad 4.02 | softmax full | 22,546 tok/s | peak 6.47/6.50 GiB
+step   1430/1832 | decay-l3_mix_50    | tokens   234.3M | loss 17.1291 | lr 4.39e-04 | grad 5.23 | softmax full | 22,547 tok/s | peak 6.47/6.50 GiB
+step   1440/1832 | decay-l3_mix_50    | tokens   235.9M | loss 16.8185 | lr 4.28e-04 | grad 4.27 | softmax full | 22,550 tok/s | peak 6.47/6.50 GiB
+step   1450/1832 | decay-l3_mix_50    | tokens   237.6M | loss 16.7866 | lr 4.17e-04 | grad 5.35 | softmax full | 22,548 tok/s | peak 6.47/6.50 GiB
+step   1460/1832 | decay-l3_mix_50    | tokens   239.2M | loss 17.1744 | lr 4.07e-04 | grad 4.71 | softmax full | 22,546 tok/s | peak 6.47/6.50 GiB
+step   1470/1832 | decay-l3_mix_50    | tokens   240.8M | loss 17.5445 | lr 3.96e-04 | grad 5.06 | softmax full | 22,548 tok/s | peak 6.47/6.50 GiB
+step   1480/1832 | decay-l3_mix_50    | tokens   242.5M | loss 17.3184 | lr 3.85e-04 | grad 5.24 | softmax full | 22,545 tok/s | peak 6.47/6.50 GiB
+step   1490/1832 | decay-l3_mix_50    | tokens   244.1M | loss 17.7253 | lr 3.74e-04 | grad 5.71 | softmax full | 22,335 tok/s | peak 6.47/6.50 GiB
+step   1500/1832 | decay-l3_mix_50    | tokens   245.8M | loss 17.1092 | lr 3.63e-04 | grad 4.39 | softmax full | 22,556 tok/s | peak 6.47/6.50 GiB
+  validation L2 loss: 17.4969 | ppl 39700963.50
+step   1510/1832 | decay-l3_mix_50    | tokens   247.4M | loss 17.1311 | lr 3.52e-04 | grad 4.17 | softmax full | 20,505 tok/s | peak 6.47/6.50 GiB
+step   1520/1832 | decay-l3_mix_50    | tokens   249.0M | loss 17.4598 | lr 3.41e-04 | grad 7.08 | softmax full | 22,562 tok/s | peak 6.47/6.50 GiB
+step   1530/1832 | decay-l3_mix_50    | tokens   250.7M | loss 17.5527 | lr 3.30e-04 | grad 5.37 | softmax full | 22,559 tok/s | peak 6.47/6.50 GiB
+step   1540/1832 | decay-l3_mix_50    | tokens   252.3M | loss 18.2252 | lr 3.19e-04 | grad 6.28 | softmax full | 22,559 tok/s | peak 6.47/6.50 GiB
+step   1550/1832 | decay-l3_mix_50    | tokens   254.0M | loss 17.8311 | lr 3.08e-04 | grad 5.24 | softmax full | 22,564 tok/s | peak 6.47/6.50 GiB
+step   1560/1832 | decay-l3_mix_50    | tokens   255.6M | loss 18.1882 | lr 2.97e-04 | grad 5.74 | softmax full | 22,561 tok/s | peak 6.47/6.50 GiB
+step   1570/1832 | decay-l3_mix_50    | tokens   257.2M | loss 18.7537 | lr 2.86e-04 | grad 5.26 | softmax full | 22,561 tok/s | peak 6.47/6.50 GiB
+step   1580/1832 | decay-l3_mix_50    | tokens   258.9M | loss 18.3077 | lr 2.75e-04 | grad 6.59 | softmax full | 22,562 tok/s | peak 6.47/6.50 GiB
+step   1590/1832 | decay-l3_mix_50    | tokens   260.5M | loss 18.0882 | lr 2.64e-04 | grad 5.14 | softmax full | 22,563 tok/s | peak 6.47/6.50 GiB
+step   1600/1832 | decay-l3_mix_50    | tokens   262.1M | loss 18.1942 | lr 2.54e-04 | grad 4.07 | softmax full | 22,565 tok/s | peak 6.47/6.50 GiB
+step   1610/1832 | decay-l3_mix_50    | tokens   263.8M | loss 18.3023 | lr 2.43e-04 | grad 6.95 | softmax full | 22,562 tok/s | peak 6.47/6.50 GiB
+step   1620/1832 | decay-l3_mix_50    | tokens   265.4M | loss 18.2631 | lr 2.32e-04 | grad 5.05 | softmax full | 22,560 tok/s | peak 6.47/6.50 GiB
+  validation L2 loss: 19.1021 | ppl 197670545.90
+step   1630/1832 | decay-l3_mix_50    | tokens   267.1M | loss 18.4311 | lr 2.21e-04 | grad 5.08 | softmax full | 20,964 tok/s | peak 6.47/6.50 GiB
+step   1640/1832 | decay-l3_mix_50    | tokens   268.7M | loss 17.8639 | lr 2.10e-04 | grad 8.24 | softmax full | 22,562 tok/s | peak 6.47/6.50 GiB
+step   1650/1832 | decay-l3_mix_50    | tokens   270.3M | loss 18.2426 | lr 1.99e-04 | grad 6.30 | softmax full | 22,563 tok/s | peak 6.47/6.50 GiB
+step   1660/1832 | decay-l3_mix_50    | tokens   272.0M | loss 18.5375 | lr 1.88e-04 | grad 5.00 | softmax full | 22,560 tok/s | peak 6.47/6.50 GiB
+step   1670/1832 | decay-l3_mix_50    | tokens   273.6M | loss 18.1838 | lr 1.77e-04 | grad 5.55 | softmax full | 22,561 tok/s | peak 6.47/6.50 GiB
+step   1680/1832 | decay-l3_mix_50    | tokens   275.3M | loss 19.1549 | lr 1.66e-04 | grad 5.85 | softmax full | 22,562 tok/s | peak 6.47/6.50 GiB
+step   1690/1832 | decay-l3_mix_50    | tokens   276.9M | loss 18.7897 | lr 1.55e-04 | grad 6.30 | softmax full | 22,559 tok/s | peak 6.47/6.50 GiB
+step   1700/1832 | decay-l3_mix_50    | tokens   278.5M | loss 18.7694 | lr 1.44e-04 | grad 7.50 | softmax full | 22,561 tok/s | peak 6.47/6.50 GiB
+step   1710/1832 | decay-l3_mix_50    | tokens   280.2M | loss 19.0956 | lr 1.33e-04 | grad 5.94 | softmax full | 22,562 tok/s | peak 6.47/6.50 GiB
+step   1720/1832 | decay-l3_mix_50    | tokens   281.8M | loss 19.7504 | lr 1.22e-04 | grad 6.75 | softmax full | 22,558 tok/s | peak 6.47/6.50 GiB
+step   1730/1832 | decay-l3_mix_50    | tokens   283.4M | loss 18.4031 | lr 1.11e-04 | grad 5.51 | softmax full | 22,560 tok/s | peak 6.47/6.50 GiB
+step   1740/1832 | decay-l3_mix_50    | tokens   285.1M | loss 18.5125 | lr 1.01e-04 | grad 5.55 | softmax full | 22,561 tok/s | peak 6.47/6.50 GiB
+step   1750/1832 | decay-l3_mix_50    | tokens   286.7M | loss 19.2630 | lr 8.96e-05 | grad 7.38 | softmax full | 22,562 tok/s | peak 6.47/6.50 GiB
+  validation L2 loss: 19.3503 | ppl 253344095.73
+step   1760/1832 | decay-l3_mix_50    | tokens   288.4M | loss 19.1968 | lr 7.87e-05 | grad 5.41 | softmax full | 20,503 tok/s | peak 6.47/6.50 GiB
+step   1770/1832 | decay-l3_mix_50    | tokens   290.0M | loss 18.7975 | lr 6.78e-05 | grad 7.77 | softmax full | 22,561 tok/s | peak 6.47/6.50 GiB
+step   1780/1832 | decay-l3_mix_50    | tokens   291.6M | loss 18.7057 | lr 5.68e-05 | grad 5.50 | softmax full | 22,561 tok/s | peak 6.47/6.50 GiB
+step   1790/1832 | decay-l3_mix_50    | tokens   293.3M | loss 18.8562 | lr 4.59e-05 | grad 6.98 | softmax full | 22,560 tok/s | peak 6.47/6.50 GiB
+step   1800/1832 | decay-l3_mix_50    | tokens   294.9M | loss 19.2426 | lr 3.50e-05 | grad 9.41 | softmax full | 22,561 tok/s | peak 6.47/6.50 GiB
+step   1810/1832 | decay-l3_mix_50    | tokens   296.6M | loss 19.3529 | lr 2.40e-05 | grad 5.23 | softmax full | 22,562 tok/s | peak 6.47/6.50 GiB
+step   1820/1832 | decay-l3_mix_50    | tokens   298.2M | loss 19.0581 | lr 1.31e-05 | grad 7.09 | softmax full | 22,560 tok/s | peak 6.47/6.50 GiB
+step   1830/1832 | decay-l3_mix_50    | tokens   299.8M | loss 19.0141 | lr 2.19e-06 | grad 5.74 | softmax full | 22,563 tok/s | peak 6.47/6.50 GiB
+  validation L2 loss: 19.2642 | ppl 232453233.04
+saved runs/pilot_300m_control/final_l3_mix.pt

@@ -293,8 +293,10 @@ class GpuEquivalenceTests(unittest.TestCase):
                 k_rep = k.repeat_interleave(Hq // Hkv, dim=1)
                 v_rep = v.repeat_interleave(Hq // Hkv, dim=1)
                 ref = _ref_sink_attn_fp64(q, k_rep, v_rep, sink, mask=mask)
+                fwd_tol = 2e-2 if self.dtype == torch.bfloat16 else 5e-3
+                bwd_tol = 5e-2 if self.dtype == torch.bfloat16 else 3e-2
                 self.assertTrue(
-                    torch.allclose(out.float(), ref.float(), atol=5e-3, rtol=5e-3),
+                    torch.allclose(out.float(), ref.float(), atol=fwd_tol, rtol=fwd_tol),
                     f"CUDA LSE sink {mode} case {case} forward mismatch: {(out - ref).abs().max().item()}",
                 )
 
@@ -304,7 +306,7 @@ class GpuEquivalenceTests(unittest.TestCase):
                 for ga, gr in zip(grads, ref_grads):
                     self.assertTrue(torch.isfinite(ga).all())
                     self.assertTrue(
-                        torch.allclose(ga.float(), gr.float(), atol=3e-2, rtol=3e-2),
+                        torch.allclose(ga.float(), gr.float(), atol=bwd_tol, rtol=bwd_tol),
                         f"CUDA LSE sink {mode} case {case} grad mismatch: {(ga - gr).abs().max().item()}",
                     )
 

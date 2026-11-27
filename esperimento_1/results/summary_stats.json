@@ -1,0 +1,1059 @@
+{
+  "exp1_smoke_2A_fullmlp": {
+    "status": "failed (exit 1)",
+    "step": 1,
+    "total_steps": 20,
+    "progress_pct": 5.0,
+    "tokens": 163840,
+    "target_tokens": 3276800,
+    "elapsed_seconds": 68.7,
+    "elapsed_hours": 0.019,
+    "model_config": {
+      "d_ff": 3072,
+      "use_attention_sink": false,
+      "attn_gate": "elementwise",
+      "attn_gate_bias": false,
+      "gradient_checkpointing": false,
+      "grad_ckpt_layers": -1,
+      "grad_ckpt_mode": "block"
+    },
+    "stage1_median_tok_s": null,
+    "decay_median_tok_s": null,
+    "peak_allocated_gib": 6.639,
+    "peak_reserved_gib": 6.68,
+    "total_skipped_steps": 0,
+    "last_train_loss": 9.36,
+    "last_grad_norm": 1.4107,
+    "last_muon_update_rms": 0.1206,
+    "last_muon_weight_rms": 0.015,
+    "best_val": null,
+    "last_val": null,
+    "validation_curve": [],
+    "evaluate_loss_json": null
+  },
+  "exp1_smoke_2A_fullmlp_ckpt3mlp": {
+    "status": "complete",
+    "step": 20,
+    "total_steps": 20,
+    "progress_pct": 100.0,
+    "tokens": 3276800,
+    "target_tokens": 3276800,
+    "elapsed_seconds": 379.9,
+    "elapsed_hours": 0.106,
+    "model_config": {
+      "d_ff": 3072,
+      "use_attention_sink": false,
+      "attn_gate": "elementwise",
+      "attn_gate_bias": false,
+      "gradient_checkpointing": true,
+      "grad_ckpt_layers": 3,
+      "grad_ckpt_mode": "mlp"
+    },
+    "stage1_median_tok_s": 27208.6,
+    "decay_median_tok_s": 22206.2,
+    "peak_allocated_gib": 7.08,
+    "peak_reserved_gib": 7.115,
+    "total_skipped_steps": 0,
+    "last_train_loss": 8.6605,
+    "last_grad_norm": 1.0248,
+    "last_muon_update_rms": 0.1614,
+    "last_muon_weight_rms": 0.0155,
+    "best_val": {
+      "step": 20,
+      "tokens": 3276800,
+      "ce": 8.558097,
+      "ppl": 5208.7617
+    },
+    "last_val": {
+      "step": 20,
+      "tokens": 3276800,
+      "ce": 8.558097,
+      "ppl": 5208.7617
+    },
+    "validation_curve": [
+      {
+        "step": 10,
+        "tokens": 1638400,
+        "ce": 9.398303,
+        "ppl": 12067.8842
+      },
+      {
+        "step": 20,
+        "tokens": 3276800,
+        "ce": 8.558097,
+        "ppl": 5208.7617
+      }
+    ],
+    "evaluate_loss_json": {
+      "checkpoint": "runs/exp1_smoke_2A_fullmlp_ckpt3mlp/latest.pt",
+      "checkpoint_sha256": "97bebe17d992230885c40d21391eab079e5cde2d1bbee4fce6fb91c893977f96",
+      "step": 20,
+      "training_tokens": 3276800,
+      "loss": 8.558097243309021,
+      "perplexity": 5208.760733017327,
+      "full_vocabulary": true,
+      "sequences": 128,
+      "sequence_length": 2048,
+      "validation_tokens": 262144,
+      "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+      "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+      "batch_size": 4,
+      "device": "cuda",
+      "dtype": "torch.float16",
+      "torch_version": "2.8.0+cu128",
+      "attention_backend": "sdpa",
+      "loss_backend": "liger"
+    }
+  },
+  "exp1_smoke_2B_isoparam": {
+    "status": "complete",
+    "step": 20,
+    "total_steps": 20,
+    "progress_pct": 100.0,
+    "tokens": 3276800,
+    "target_tokens": 3276800,
+    "elapsed_seconds": 353.0,
+    "elapsed_hours": 0.098,
+    "model_config": {
+      "d_ff": 2816,
+      "use_attention_sink": false,
+      "attn_gate": "elementwise",
+      "attn_gate_bias": false,
+      "gradient_checkpointing": false,
+      "grad_ckpt_layers": -1,
+      "grad_ckpt_mode": "block"
+    },
+    "stage1_median_tok_s": 29009.8,
+    "decay_median_tok_s": 23238.8,
+    "peak_allocated_gib": 7.341,
+    "peak_reserved_gib": 7.369,
+    "total_skipped_steps": 0,
+    "last_train_loss": 8.6841,
+    "last_grad_norm": 1.0115,
+    "last_muon_update_rms": 0.1607,
+    "last_muon_weight_rms": 0.0155,
+    "best_val": {
+      "step": 20,
+      "tokens": 3276800,
+      "ce": 8.57975,
+      "ppl": 5322.7739
+    },
+    "last_val": {
+      "step": 20,
+      "tokens": 3276800,
+      "ce": 8.57975,
+      "ppl": 5322.7739
+    },
+    "validation_curve": [
+      {
+        "step": 10,
+        "tokens": 1638400,
+        "ce": 9.413681,
+        "ppl": 12254.8987
+      },
+      {
+        "step": 20,
+        "tokens": 3276800,
+        "ce": 8.57975,
+        "ppl": 5322.7739
+      }
+    ],
+    "evaluate_loss_json": {
+      "checkpoint": "runs/exp1_smoke_2B_isoparam/latest.pt",
+      "checkpoint_sha256": "e770814a268faac7b859e9e95012b39cfd321c782093351fa95665d2a379bcac",
+      "step": 20,
+      "training_tokens": 3276800,
+      "loss": 8.579749703407288,
+      "perplexity": 5322.773086595072,
+      "full_vocabulary": true,
+      "sequences": 128,
+      "sequence_length": 2048,
+      "validation_tokens": 262144,
+      "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+      "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+      "batch_size": 4,
+      "device": "cuda",
+      "dtype": "torch.float16",
+      "torch_version": "2.8.0+cu128",
+      "attention_backend": "sdpa",
+      "loss_backend": "liger"
+    }
+  },
+  "exp1_smoke_2B_isoparam_resumed": {
+    "status": "complete",
+    "step": 20,
+    "total_steps": 20,
+    "progress_pct": 100.0,
+    "tokens": 3276800,
+    "target_tokens": 3276800,
+    "elapsed_seconds": 152.0,
+    "elapsed_hours": 0.042,
+    "model_config": {
+      "d_ff": 2816,
+      "use_attention_sink": false,
+      "attn_gate": "elementwise",
+      "attn_gate_bias": false,
+      "gradient_checkpointing": false,
+      "grad_ckpt_layers": -1,
+      "grad_ckpt_mode": "block"
+    },
+    "stage1_median_tok_s": 5126.2,
+    "decay_median_tok_s": 23202.3,
+    "peak_allocated_gib": 7.341,
+    "peak_reserved_gib": 7.408,
+    "total_skipped_steps": 0,
+    "last_train_loss": 8.6841,
+    "last_grad_norm": 1.0115,
+    "last_muon_update_rms": 0.1607,
+    "last_muon_weight_rms": 0.0155,
+    "best_val": {
+      "step": 20,
+      "tokens": 3276800,
+      "ce": 8.579753,
+      "ppl": 5322.7894
+    },
+    "last_val": {
+      "step": 20,
+      "tokens": 3276800,
+      "ce": 8.579753,
+      "ppl": 5322.7894
+    },
+    "validation_curve": [
+      {
+        "step": 20,
+        "tokens": 3276800,
+        "ce": 8.579753,
+        "ppl": 5322.7894
+      }
+    ],
+    "evaluate_loss_json": null
+  },
+  "pilot_300m_control": {
+    "status": "complete",
+    "step": 1832,
+    "total_steps": 1832,
+    "progress_pct": 100.0,
+    "tokens": 300154880,
+    "target_tokens": 300154880,
+    "elapsed_seconds": 11814.8,
+    "elapsed_hours": 3.282,
+    "model_config": {
+      "d_ff": 3072,
+      "use_attention_sink": true,
+      "attn_gate": "none",
+      "attn_gate_bias": false,
+      "gradient_checkpointing": true,
+      "grad_ckpt_layers": 4,
+      "grad_ckpt_mode": "mlp"
+    },
+    "stage1_median_tok_s": 27938.5,
+    "decay_median_tok_s": 22559.3,
+    "peak_allocated_gib": 6.473,
+    "peak_reserved_gib": 6.498,
+    "total_skipped_steps": 0,
+    "last_train_loss": 19.0141,
+    "last_grad_norm": 5.738,
+    "last_muon_update_rms": 0.1784,
+    "last_muon_weight_rms": 0.0344,
+    "best_val": {
+      "step": 125,
+      "tokens": 20480000,
+      "ce": 7.106473,
+      "ppl": 1219.8376
+    },
+    "last_val": {
+      "step": 1832,
+      "tokens": 300154880,
+      "ce": 19.2642,
+      "ppl": 232453233.0356
+    },
+    "validation_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "ce": 7.106473,
+        "ppl": 1219.8376
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "ce": 7.722133,
+        "ppl": 2257.7702
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "ce": 8.257845,
+        "ppl": 3857.7732
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "ce": 8.912611,
+        "ppl": 7425.0226
+      },
+      {
+        "step": 625,
+        "tokens": 102400000,
+        "ce": 9.355637,
+        "ppl": 11563.8248
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "ce": 10.222272,
+        "ppl": 27509.0973
+      },
+      {
+        "step": 875,
+        "tokens": 143360000,
+        "ce": 11.112076,
+        "ppl": 66975.0784
+      },
+      {
+        "step": 1000,
+        "tokens": 163840000,
+        "ce": 11.7329,
+        "ppl": 124604.4732
+      },
+      {
+        "step": 1125,
+        "tokens": 184320000,
+        "ce": 12.557622,
+        "ppl": 284253.6166
+      },
+      {
+        "step": 1250,
+        "tokens": 204800000,
+        "ce": 13.851865,
+        "ppl": 1037023.0921
+      },
+      {
+        "step": 1375,
+        "tokens": 225280000,
+        "ce": 16.115331,
+        "ppl": 9972396.3684
+      },
+      {
+        "step": 1500,
+        "tokens": 245760000,
+        "ce": 17.496886,
+        "ppl": 39700963.5021
+      },
+      {
+        "step": 1625,
+        "tokens": 266240000,
+        "ce": 19.102112,
+        "ppl": 197670545.9031
+      },
+      {
+        "step": 1750,
+        "tokens": 286720000,
+        "ce": 19.350259,
+        "ppl": 253344095.7347
+      },
+      {
+        "step": 1832,
+        "tokens": 300154880,
+        "ce": 19.2642,
+        "ppl": 232453233.0356
+      }
+    ],
+    "evaluate_loss_json": {
+      "checkpoint": "runs/pilot_300m_control/final_l3_mix.pt",
+      "checkpoint_sha256": "bb7fa046157b347202b602ff48189a146df3eedf558e74e0162a0190897132ef",
+      "step": 1832,
+      "training_tokens": 300154880,
+      "loss": 19.264199525117874,
+      "perplexity": 232453212.25269815,
+      "full_vocabulary": true,
+      "sequences": 128,
+      "sequence_length": 2048,
+      "validation_tokens": 262144,
+      "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+      "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+      "batch_size": 4,
+      "device": "cuda",
+      "dtype": "torch.float16",
+      "torch_version": "2.8.0+cu128",
+      "attention_backend": "sdpa",
+      "loss_backend": "liger"
+    }
+  },
+  "pilot_300m_g1_2A_fullmlp": {
+    "status": "stopped",
+    "step": 500,
+    "total_steps": 1832,
+    "progress_pct": 27.3,
+    "tokens": 81920000,
+    "target_tokens": 300154880,
+    "elapsed_seconds": 3215.8,
+    "elapsed_hours": 0.893,
+    "model_config": {
+      "d_ff": 3072,
+      "use_attention_sink": false,
+      "attn_gate": "elementwise",
+      "attn_gate_bias": false,
+      "gradient_checkpointing": true,
+      "grad_ckpt_layers": 6,
+      "grad_ckpt_mode": "mlp"
+    },
+    "stage1_median_tok_s": 26118.2,
+    "decay_median_tok_s": null,
+    "peak_allocated_gib": 6.396,
+    "peak_reserved_gib": 6.447,
+    "total_skipped_steps": 0,
+    "last_train_loss": 8.9276,
+    "last_grad_norm": 1.7141,
+    "last_muon_update_rms": 0.1793,
+    "last_muon_weight_rms": 0.025,
+    "best_val": {
+      "step": 125,
+      "tokens": 20480000,
+      "ce": 7.153214,
+      "ppl": 1278.2081
+    },
+    "last_val": {
+      "step": 500,
+      "tokens": 81920000,
+      "ce": 8.964978,
+      "ppl": 7824.2104
+    },
+    "validation_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "ce": 7.153214,
+        "ppl": 1278.2081
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "ce": 7.806495,
+        "ppl": 2456.5045
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "ce": 8.315346,
+        "ppl": 4086.099
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "ce": 8.964978,
+        "ppl": 7824.2104
+      }
+    ],
+    "evaluate_loss_json": null
+  },
+  "pilot_300m_g1_2B_isoparam": {
+    "status": "complete",
+    "step": 1832,
+    "total_steps": 1832,
+    "progress_pct": 100.0,
+    "tokens": 300154880,
+    "target_tokens": 300154880,
+    "elapsed_seconds": 12009.5,
+    "elapsed_hours": 3.336,
+    "model_config": {
+      "d_ff": 2816,
+      "use_attention_sink": false,
+      "attn_gate": "elementwise",
+      "attn_gate_bias": false,
+      "gradient_checkpointing": true,
+      "grad_ckpt_layers": 4,
+      "grad_ckpt_mode": "mlp"
+    },
+    "stage1_median_tok_s": 27482.8,
+    "decay_median_tok_s": 22249.3,
+    "peak_allocated_gib": 6.69,
+    "peak_reserved_gib": 6.723,
+    "total_skipped_steps": 0,
+    "last_train_loss": 19.9516,
+    "last_grad_norm": 5.0717,
+    "last_muon_update_rms": 0.1771,
+    "last_muon_weight_rms": 0.0346,
+    "best_val": {
+      "step": 125,
+      "tokens": 20480000,
+      "ce": 7.102615,
+      "ppl": 1215.1404
+    },
+    "last_val": {
+      "step": 1832,
+      "tokens": 300154880,
+      "ce": 20.089828,
+      "ppl": 485165195.4098
+    },
+    "validation_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "ce": 7.102615,
+        "ppl": 1215.1404
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "ce": 7.803339,
+        "ppl": 2448.7656
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "ce": 8.313515,
+        "ppl": 4078.6259
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "ce": 9.066268,
+        "ppl": 8658.2521
+      },
+      {
+        "step": 625,
+        "tokens": 102400000,
+        "ce": 9.568702,
+        "ppl": 14309.8256
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "ce": 10.37123,
+        "ppl": 31927.7127
+      },
+      {
+        "step": 875,
+        "tokens": 143360000,
+        "ce": 11.38245,
+        "ppl": 87767.7961
+      },
+      {
+        "step": 1000,
+        "tokens": 163840000,
+        "ce": 11.995773,
+        "ppl": 162068.2431
+      },
+      {
+        "step": 1125,
+        "tokens": 184320000,
+        "ce": 12.940787,
+        "ppl": 416977.281
+      },
+      {
+        "step": 1250,
+        "tokens": 204800000,
+        "ce": 13.827637,
+        "ppl": 1012200.7651
+      },
+      {
+        "step": 1375,
+        "tokens": 225280000,
+        "ce": 16.508589,
+        "ppl": 14777097.7211
+      },
+      {
+        "step": 1500,
+        "tokens": 245760000,
+        "ce": 18.31525,
+        "ppl": 89993704.6504
+      },
+      {
+        "step": 1625,
+        "tokens": 266240000,
+        "ce": 18.829884,
+        "ppl": 150561725.5551
+      },
+      {
+        "step": 1750,
+        "tokens": 286720000,
+        "ce": 20.006417,
+        "ppl": 485165195.4098
+      },
+      {
+        "step": 1832,
+        "tokens": 300154880,
+        "ce": 20.089828,
+        "ppl": 485165195.4098
+      }
+    ],
+    "evaluate_loss_json": {
+      "checkpoint": "runs/pilot_300m_g1_2B_isoparam/final_l3_mix.pt",
+      "checkpoint_sha256": "39b2e68c98762628632024a29cbda0452512b8794971c21413f47349cd55c7b4",
+      "step": 1832,
+      "training_tokens": 300154880,
+      "loss": 20.08982753753662,
+      "perplexity": 530763735.451131,
+      "full_vocabulary": true,
+      "sequences": 128,
+      "sequence_length": 2048,
+      "validation_tokens": 262144,
+      "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+      "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+      "batch_size": 4,
+      "device": "cuda",
+      "dtype": "torch.float16",
+      "torch_version": "2.8.0+cu128",
+      "attention_backend": "sdpa",
+      "loss_backend": "liger"
+    }
+  },
+  "pilot_300m_v2_control": {
+    "status": "complete",
+    "step": 1832,
+    "total_steps": 1832,
+    "progress_pct": 100.0,
+    "tokens": 300154880,
+    "target_tokens": 300154880,
+    "elapsed_seconds": 11850.1,
+    "elapsed_hours": 3.292,
+    "model_config": {
+      "d_ff": 3072,
+      "use_attention_sink": true,
+      "attn_gate": "none",
+      "attn_gate_bias": false,
+      "gradient_checkpointing": true,
+      "grad_ckpt_layers": 4,
+      "grad_ckpt_mode": "mlp"
+    },
+    "stage1_median_tok_s": 27681.9,
+    "decay_median_tok_s": 22484.7,
+    "peak_allocated_gib": 6.473,
+    "peak_reserved_gib": 6.498,
+    "total_skipped_steps": 0,
+    "last_train_loss": 3.2128,
+    "last_grad_norm": 0.2086,
+    "last_muon_update_rms": 0.1786,
+    "last_muon_weight_rms": 0.0326,
+    "best_val": {
+      "step": 1832,
+      "tokens": 300154880,
+      "ce": 3.506998,
+      "ppl": 33.348
+    },
+    "last_val": {
+      "step": 1832,
+      "tokens": 300154880,
+      "ce": 3.506998,
+      "ppl": 33.348
+    },
+    "validation_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "ce": 6.158627,
+        "ppl": 472.7786
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "ce": 5.352083,
+        "ppl": 211.0475
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "ce": 4.807945,
+        "ppl": 122.4797
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "ce": 4.37427,
+        "ppl": 79.3819
+      },
+      {
+        "step": 625,
+        "tokens": 102400000,
+        "ce": 4.160599,
+        "ppl": 64.1099
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "ce": 4.026188,
+        "ppl": 56.0468
+      },
+      {
+        "step": 875,
+        "tokens": 143360000,
+        "ce": 3.930586,
+        "ppl": 50.9368
+      },
+      {
+        "step": 1000,
+        "tokens": 163840000,
+        "ce": 3.87843,
+        "ppl": 48.3483
+      },
+      {
+        "step": 1125,
+        "tokens": 184320000,
+        "ce": 3.769209,
+        "ppl": 43.3458
+      },
+      {
+        "step": 1250,
+        "tokens": 204800000,
+        "ce": 3.723359,
+        "ppl": 41.4032
+      },
+      {
+        "step": 1375,
+        "tokens": 225280000,
+        "ce": 3.653868,
+        "ppl": 38.6238
+      },
+      {
+        "step": 1500,
+        "tokens": 245760000,
+        "ce": 3.59847,
+        "ppl": 36.5423
+      },
+      {
+        "step": 1625,
+        "tokens": 266240000,
+        "ce": 3.555172,
+        "ppl": 34.9939
+      },
+      {
+        "step": 1750,
+        "tokens": 286720000,
+        "ce": 3.518376,
+        "ppl": 33.7296
+      },
+      {
+        "step": 1832,
+        "tokens": 300154880,
+        "ce": 3.506998,
+        "ppl": 33.348
+      }
+    ],
+    "evaluate_loss_json": {
+      "checkpoint": "runs/pilot_300m_v2_control/final_l3_mix.pt",
+      "checkpoint_sha256": "e8a7c487f3c66c41cc8cde3b09125314862c23312b21389c57a3748da3434519",
+      "step": 1832,
+      "training_tokens": 300154880,
+      "loss": 3.506997898221016,
+      "perplexity": 33.348003257187656,
+      "full_vocabulary": true,
+      "sequences": 128,
+      "sequence_length": 2048,
+      "validation_tokens": 262144,
+      "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+      "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+      "batch_size": 4,
+      "device": "cuda",
+      "dtype": "torch.float16",
+      "torch_version": "2.8.0+cu128",
+      "attention_backend": "sdpa",
+      "loss_backend": "liger"
+    }
+  },
+  "pilot_300m_v2_g1_2A_fullmlp": {
+    "status": "training",
+    "step": 840,
+    "total_steps": 1832,
+    "progress_pct": 45.9,
+    "tokens": 137625600,
+    "target_tokens": 300154880,
+    "elapsed_seconds": 5412.7,
+    "elapsed_hours": 1.504,
+    "model_config": {
+      "d_ff": 3072,
+      "use_attention_sink": false,
+      "attn_gate": "elementwise",
+      "attn_gate_bias": false,
+      "gradient_checkpointing": true,
+      "grad_ckpt_layers": 6,
+      "grad_ckpt_mode": "mlp"
+    },
+    "stage1_median_tok_s": 25942.9,
+    "decay_median_tok_s": null,
+    "peak_allocated_gib": 6.408,
+    "peak_reserved_gib": 6.447,
+    "total_skipped_steps": 0,
+    "last_train_loss": 3.6697,
+    "last_grad_norm": 0.2776,
+    "last_muon_update_rms": 0.1786,
+    "last_muon_weight_rms": 0.0276,
+    "best_val": {
+      "step": 750,
+      "tokens": 122880000,
+      "ce": 4.057867,
+      "ppl": 57.8508
+    },
+    "last_val": {
+      "step": 750,
+      "tokens": 122880000,
+      "ce": 4.057867,
+      "ppl": 57.8508
+    },
+    "validation_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "ce": 6.182425,
+        "ppl": 484.1648
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "ce": 5.447329,
+        "ppl": 232.1372
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "ce": 4.911751,
+        "ppl": 135.8772
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "ce": 4.470661,
+        "ppl": 87.4145
+      },
+      {
+        "step": 625,
+        "tokens": 102400000,
+        "ce": 4.211114,
+        "ppl": 67.4316
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "ce": 4.057867,
+        "ppl": 57.8508
+      }
+    ],
+    "evaluate_loss_json": null
+  },
+  "pilot_300m_v2_g1_2B_isoparam": {
+    "status": "complete",
+    "step": 1832,
+    "total_steps": 1832,
+    "progress_pct": 100.0,
+    "tokens": 300154880,
+    "target_tokens": 300154880,
+    "elapsed_seconds": 12073.4,
+    "elapsed_hours": 3.354,
+    "model_config": {
+      "d_ff": 2816,
+      "use_attention_sink": false,
+      "attn_gate": "elementwise",
+      "attn_gate_bias": false,
+      "gradient_checkpointing": true,
+      "grad_ckpt_layers": 4,
+      "grad_ckpt_mode": "mlp"
+    },
+    "stage1_median_tok_s": 27238.2,
+    "decay_median_tok_s": 22195.3,
+    "peak_allocated_gib": 6.69,
+    "peak_reserved_gib": 6.723,
+    "total_skipped_steps": 0,
+    "last_train_loss": 3.2228,
+    "last_grad_norm": 0.2016,
+    "last_muon_update_rms": 0.1793,
+    "last_muon_weight_rms": 0.0329,
+    "best_val": {
+      "step": 1832,
+      "tokens": 300154880,
+      "ce": 3.516203,
+      "ppl": 33.6564
+    },
+    "last_val": {
+      "step": 1832,
+      "tokens": 300154880,
+      "ce": 3.516203,
+      "ppl": 33.6564
+    },
+    "validation_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "ce": 6.19243,
+        "ppl": 489.0332
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "ce": 5.455658,
+        "ppl": 234.0789
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "ce": 4.918656,
+        "ppl": 136.8186
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "ce": 4.481663,
+        "ppl": 88.3816
+      },
+      {
+        "step": 625,
+        "tokens": 102400000,
+        "ce": 4.212433,
+        "ppl": 67.5206
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "ce": 4.063128,
+        "ppl": 58.1559
+      },
+      {
+        "step": 875,
+        "tokens": 143360000,
+        "ce": 3.955838,
+        "ppl": 52.2394
+      },
+      {
+        "step": 1000,
+        "tokens": 163840000,
+        "ce": 3.891129,
+        "ppl": 48.9661
+      },
+      {
+        "step": 1125,
+        "tokens": 184320000,
+        "ce": 3.783257,
+        "ppl": 43.959
+      },
+      {
+        "step": 1250,
+        "tokens": 204800000,
+        "ce": 3.735967,
+        "ppl": 41.9285
+      },
+      {
+        "step": 1375,
+        "tokens": 225280000,
+        "ce": 3.662145,
+        "ppl": 38.9448
+      },
+      {
+        "step": 1500,
+        "tokens": 245760000,
+        "ce": 3.607748,
+        "ppl": 36.8829
+      },
+      {
+        "step": 1625,
+        "tokens": 266240000,
+        "ce": 3.565472,
+        "ppl": 35.3561
+      },
+      {
+        "step": 1750,
+        "tokens": 286720000,
+        "ce": 3.528112,
+        "ppl": 34.0596
+      },
+      {
+        "step": 1832,
+        "tokens": 300154880,
+        "ce": 3.516203,
+        "ppl": 33.6564
+      }
+    ],
+    "evaluate_loss_json": {
+      "checkpoint": "runs/pilot_300m_v2_g1_2B_isoparam/final_l3_mix.pt",
+      "checkpoint_sha256": "6b0c7d554a62ded02a8ede1e5c906a9b5d9ce319e93ee01de746d5ae145033eb",
+      "step": 1832,
+      "training_tokens": 300154880,
+      "loss": 3.51620315015316,
+      "perplexity": 33.65639727322311,
+      "full_vocabulary": true,
+      "sequences": 128,
+      "sequence_length": 2048,
+      "validation_tokens": 262144,
+      "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+      "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+      "batch_size": 4,
+      "device": "cuda",
+      "dtype": "torch.float16",
+      "torch_version": "2.8.0+cu128",
+      "attention_backend": "sdpa",
+      "loss_backend": "liger"
+    }
+  },
+  "sanity_100step_liger_fp16_fix": {
+    "status": "complete",
+    "step": 100,
+    "total_steps": 100,
+    "progress_pct": 100.0,
+    "tokens": 16384000,
+    "target_tokens": 16384000,
+    "elapsed_seconds": 801.0,
+    "elapsed_hours": 0.223,
+    "model_config": {
+      "d_ff": 3072,
+      "use_attention_sink": true,
+      "attn_gate": "none",
+      "attn_gate_bias": false,
+      "gradient_checkpointing": true,
+      "grad_ckpt_layers": 4,
+      "grad_ckpt_mode": "mlp"
+    },
+    "stage1_median_tok_s": 27657.4,
+    "decay_median_tok_s": 22458.0,
+    "peak_allocated_gib": 6.473,
+    "peak_reserved_gib": 6.498,
+    "total_skipped_steps": 0,
+    "last_train_loss": 6.2984,
+    "last_grad_norm": 0.2958,
+    "last_muon_update_rms": 0.1803,
+    "last_muon_weight_rms": 0.017,
+    "best_val": {
+      "step": 100,
+      "tokens": 16384000,
+      "ce": 6.292062,
+      "ppl": 540.2663
+    },
+    "last_val": {
+      "step": 100,
+      "tokens": 16384000,
+      "ce": 6.292062,
+      "ppl": 540.2663
+    },
+    "validation_curve": [
+      {
+        "step": 50,
+        "tokens": 8192000,
+        "ce": 6.847624,
+        "ppl": 941.6411
+      },
+      {
+        "step": 100,
+        "tokens": 16384000,
+        "ce": 6.292062,
+        "ppl": 540.2663
+      }
+    ],
+    "evaluate_loss_json": {
+      "checkpoint": "runs/sanity_100step_liger_fp16_fix/final_l3_mix.pt",
+      "checkpoint_sha256": "222f06d7a1cc01a9d040e19f40f33847dc068abf3a544ca84158afe2b965caff",
+      "step": 100,
+      "training_tokens": 16384000,
+      "loss": 6.2920621782541275,
+      "perplexity": 540.266306540056,
+      "full_vocabulary": true,
+      "sequences": 128,
+      "sequence_length": 2048,
+      "validation_tokens": 262144,
+      "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+      "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+      "batch_size": 4,
+      "device": "cuda",
+      "dtype": "torch.float16",
+      "torch_version": "2.8.0+cu128",
+      "attention_backend": "sdpa",
+      "loss_backend": "liger"
+    }
+  }
+}

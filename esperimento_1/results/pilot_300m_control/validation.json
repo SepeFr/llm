@@ -1,0 +1,20 @@
+{
+  "checkpoint": "runs/pilot_300m_control/final_l3_mix.pt",
+  "checkpoint_sha256": "bb7fa046157b347202b602ff48189a146df3eedf558e74e0162a0190897132ef",
+  "step": 1832,
+  "training_tokens": 300154880,
+  "loss": 19.264199525117874,
+  "perplexity": 232453212.25269815,
+  "full_vocabulary": true,
+  "sequences": 128,
+  "sequence_length": 2048,
+  "validation_tokens": 262144,
+  "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+  "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+  "batch_size": 4,
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "torch_version": "2.8.0+cu128",
+  "attention_backend": "sdpa",
+  "loss_backend": "liger"
+}
