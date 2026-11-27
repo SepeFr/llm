@@ -20,7 +20,10 @@ def orthogonalize(matrix: torch.Tensor, steps: int) -> torch.Tensor:
         x = x.mT
     x = x / (x.norm(dim=(-2, -1), keepdim=True) + 1e-7)
     if x.is_cuda:
-        x = x.to(torch.bfloat16)
+        # Turing (sm_75) lacks native BF16 Tensor Cores and falls back to slow emulated
+        # MAGMA kernels (and cannot compile BF16 in Inductor); FP16 uses native Tensor Cores.
+        ns_dtype = torch.bfloat16 if torch.cuda.get_device_capability(x.device)[0] >= 8 else torch.float16
+        x = x.to(ns_dtype)
     for _ in range(steps):
         gram = x @ x.mT
         polynomial = -4.7750 * gram + 2.0315 * (gram @ gram)

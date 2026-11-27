@@ -15,6 +15,7 @@ from lm_eval.tasks._yaml_loader import load_yaml
 from tqdm import tqdm
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from attention_sinks import FLASH_ATTN_AVAILABLE
 from model import MiniPLE, MiniPLEConfig
 from tokenizer_utils import load_fixed_nanochat_tokenizer
 
@@ -37,7 +38,7 @@ class MiniPLEHarness(TemplateLM):
         self.bos = self.tokenizer.token_to_id("<|bos|>")
         state = torch.load(checkpoint, map_location="cpu", weights_only=False)
         cfg = MiniPLEConfig.from_checkpoint(state["model_config"])
-        cfg.attn_backend = "flash" if self.device.type == "cuda" else "sdpa"
+        cfg.attn_backend = "flash" if (self.device.type == "cuda" and FLASH_ATTN_AVAILABLE) else "sdpa"
         cfg.gradient_checkpointing = False
         self.model = MiniPLE(cfg)
         self.model.load_state_dict(state["model"], strict=True)
@@ -77,7 +78,12 @@ class MiniPLEHarness(TemplateLM):
                                 self.bos, dtype=torch.long, device=self.device)
             for row, (_, ids, _) in enumerate(batch):
                 inputs[row, :len(ids)] = torch.tensor(ids, device=self.device)
-            with torch.autocast(self.device.type, dtype=torch.bfloat16,
+            eval_dtype = (
+                torch.bfloat16
+                if (self.device.type == "cuda" and torch.cuda.get_device_capability(self.device)[0] >= 8)
+                else torch.float16
+            )
+            with torch.autocast(self.device.type, dtype=eval_dtype,
                                 enabled=self.device.type == "cuda"):
                 hidden = self.model._decoder(inputs)
                 selected = torch.cat([

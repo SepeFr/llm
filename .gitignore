@@ -1,4 +1,4 @@
-# Student-generated environments, data, checkpoints, and runs.
+# Student-generated environments, data, checkpoints, and runs (original course rules).
 .venv/
 __pycache__/
 *.py[cod]
@@ -13,4 +13,17 @@ __pycache__/
 *.tmp
 *.part
 ~$*
-# Supplied small baseline figures and JSON records remain versioned.
+
+# Local compiler, Triton, Inductor, CUDA, and Hugging Face caches.
+/.cache/
+
+# Coverage, editor, and local environment files.
+.coverage
+coverage.xml
+htmlcov/
+.vscode/
+.idea/
+.env
+.env.*
+*.pem
+*.key

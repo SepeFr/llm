@@ -14,6 +14,7 @@ from attention_sinks import (
     cached_attention_with_sink,
     flash_attention_with_sink,
     sdpa_attention_with_sink,
+    sdpa_local_attention_with_sink,
 )
 
 try:
@@ -46,6 +47,11 @@ class MiniPLEConfig:
     # Gemma-4-inspired per-layer token memory.
     ple_dim: int = 64
 
+    # Attention sink & post-SDPA output gate (arXiv:2505.06708 G1).
+    use_attention_sink: bool = True
+    attn_gate: str = "none"  # "none" | "headwise" | "elementwise"
+    attn_gate_bias: bool = False
+
     dropout: float = 0.0
     rope_base: float = 10_000.0
     rms_eps: float = 1e-6
@@ -64,6 +70,10 @@ class MiniPLEConfig:
     ce_chunk_size: int = 2048
 
     gradient_checkpointing: bool = False
+    # Number of layers to checkpoint when gradient_checkpointing is True (-1 = all layers).
+    grad_ckpt_layers: int = -1
+    # "block": checkpoint full MiniPLEBlock; "mlp": checkpoint only MLP+PLE (never recompute Attention).
+    grad_ckpt_mode: str = "block"
 
     @classmethod
     def from_checkpoint(cls, config: dict) -> "MiniPLEConfig":
@@ -94,10 +104,22 @@ class MiniPLEConfig:
             raise ValueError("attention_pattern must contain one L or G per layer")
         if not isinstance(self.global_nope, bool):
             raise ValueError("global_nope must be a boolean")
+        if not isinstance(self.use_attention_sink, bool):
+            raise ValueError("use_attention_sink must be a boolean")
+        if self.attn_gate not in {"none", "headwise", "elementwise"}:
+            raise ValueError("attn_gate must be one of: none, headwise, elementwise")
+        if not isinstance(self.attn_gate_bias, bool):
+            raise ValueError("attn_gate_bias must be a boolean")
+        if self.attn_gate_bias and self.attn_gate == "none":
+            raise ValueError("attn_gate_bias=True requires attn_gate != 'none'")
         if self.attn_backend not in {"auto", "flash", "sdpa"}:
             raise ValueError("attn_backend must be one of: auto, flash, sdpa")
         if self.loss_backend not in {"auto", "torch", "liger", "chunked"}:
             raise ValueError("loss_backend must be one of: auto, torch, liger, chunked")
+        if self.grad_ckpt_layers != -1 and not (0 <= self.grad_ckpt_layers <= self.n_layers):
+            raise ValueError("grad_ckpt_layers must be -1 or in [0, n_layers]")
+        if self.grad_ckpt_mode not in {"block", "mlp"}:
+            raise ValueError("grad_ckpt_mode must be one of: block, mlp")
 
 
 class RotaryEmbedding(nn.Module):
@@ -148,9 +170,28 @@ class GQAAttention(nn.Module):
             RotaryEmbedding(cfg.head_dim, cfg.max_seq_len, cfg.rope_base)
             if is_local or not cfg.global_nope else None
         )
-        self.sink_logits = nn.Parameter(torch.zeros(cfg.n_heads))
+        self.sink_logits = (
+            nn.Parameter(torch.zeros(cfg.n_heads)) if cfg.use_attention_sink else None
+        )
+        if cfg.attn_gate == "elementwise":
+            self.gate_proj = nn.Linear(cfg.d_model, self.q_width, bias=cfg.attn_gate_bias)
+        elif cfg.attn_gate == "headwise":
+            self.gate_proj = nn.Linear(cfg.d_model, cfg.n_heads, bias=cfg.attn_gate_bias)
+        else:
+            self.gate_proj = None
 
         self.out_proj = nn.Linear(self.q_width, cfg.d_model, bias=False)
+
+    def _apply_attn_gate(self, out: torch.Tensor, h: torch.Tensor) -> torch.Tensor:
+        if self.gate_proj is None:
+            return out
+        gate = torch.sigmoid(self.gate_proj(h)).to(out.dtype)
+        if self.cfg.attn_gate == "elementwise":
+            return out * gate
+        b, t, _ = out.shape
+        return (
+            out.view(b, t, self.cfg.n_heads, self.cfg.head_dim) * gate.unsqueeze(-1)
+        ).reshape(b, t, self.q_width)
 
     def _use_flash(self, x: torch.Tensor) -> bool:
         if self.cfg.attn_backend == "sdpa":
@@ -192,7 +233,8 @@ class GQAAttention(nn.Module):
                 rotary_cos=self.rope.cos if self.rope is not None else None,
                 rotary_sin=self.rope.sin if self.rope is not None else None,
             )
-            return self.out_proj(out.reshape(b, t, self.q_width))
+            out = self._apply_attn_gate(out.reshape(b, t, self.q_width), h)
+            return self.out_proj(out)
 
         if self.rope is not None:
             q = self.rope(q)
@@ -205,21 +247,34 @@ class GQAAttention(nn.Module):
             out = flash_attention_with_sink(q, k, v, self.sink_logits, dropout_p, window[0])
             out = out.reshape(b, t, self.q_width)
         else:
-            # Portable SDPA fallback. K/V expansion is less memory-efficient than the
-            # FlashAttention path but works on CUDA, MPS, and CPU backends.
+            # Portable SDPA fallback. Pass unexpanded [B, Hkv, T, D] K/V so padding and
+            # local unfolding happen on Hkv heads before GQA expansion.
             q_sdpa = q.transpose(1, 2)  # [B, Hq, T, D]
-            k_sdpa = k.transpose(1, 2).repeat_interleave(self.kv_repeat, dim=1)
-            v_sdpa = v.transpose(1, 2).repeat_interleave(self.kv_repeat, dim=1)
+            k_sdpa = k.transpose(1, 2)  # [B, Hkv, T, D]
+            v_sdpa = v.transpose(1, 2)  # [B, Hkv, T, D]
 
             if self.is_local and local_mask is None:
                 raise RuntimeError("local attention requires local_mask on SDPA fallback")
-            out = sdpa_attention_with_sink(
-                q_sdpa, k_sdpa, v_sdpa, self.sink_logits,
-                mask=local_mask if self.is_local else None,
-                dropout_p=self.cfg.dropout if self.training else 0.0,
-            )
+            dropout_p = self.cfg.dropout if self.training else 0.0
+            if (
+                self.is_local
+                and t > 2 * self.cfg.local_window
+                and t % self.cfg.local_window == 0
+            ):
+                out = sdpa_local_attention_with_sink(
+                    q_sdpa, k_sdpa, v_sdpa, self.sink_logits,
+                    window=self.cfg.local_window,
+                    dropout_p=dropout_p,
+                )
+            else:
+                out = sdpa_attention_with_sink(
+                    q_sdpa, k_sdpa, v_sdpa, self.sink_logits,
+                    mask=local_mask if self.is_local else None,
+                    dropout_p=dropout_p,
+                )
             out = out.transpose(1, 2).contiguous().view(b, t, self.q_width)
 
+        out = self._apply_attn_gate(out, h)
         return self.out_proj(out)
 
 
@@ -260,6 +315,11 @@ class MiniPLEBlock(nn.Module):
         self.mlp = ReLU2MLP(cfg)
         self.ple = PLEInjection(cfg)
 
+    def _mlp_and_ple(self, x: torch.Tensor, ple: torch.Tensor) -> torch.Tensor:
+        x = x + self.mlp(x).to(x.dtype)
+        x = x + self.ple(x, ple).to(x.dtype)
+        return x
+
     def forward(
         self,
         x: torch.Tensor,
@@ -267,11 +327,12 @@ class MiniPLEBlock(nn.Module):
         local_mask: Optional[torch.Tensor],
         kv_cache=None,
         cache_lengths=None,
+        checkpoint_mlp: bool = False,
     ) -> torch.Tensor:
         x = x + self.attn(x, local_mask, kv_cache, cache_lengths).to(x.dtype)
-        x = x + self.mlp(x).to(x.dtype)
-        x = x + self.ple(x, ple).to(x.dtype)
-        return x
+        if checkpoint_mlp and self.training:
+            return checkpoint(self._mlp_and_ple, x, ple, use_reentrant=False)
+        return self._mlp_and_ple(x, ple)
 
 
 class MiniPLE(nn.Module):
@@ -314,8 +375,14 @@ class MiniPLE(nn.Module):
         local_mask = (j <= i) & ((i - j) < cfg.local_window)
         self.register_buffer("local_mask", local_mask, persistent=False)
 
+        # Use reduction="sum" + FP32 weight-grad accumulation and divide by BT in
+        # PyTorch autograd. With reduction="mean" under FP16, Liger divides
+        # grad_logits by BT inside forward() BEFORE GradScaler runs, causing
+        # negative-class gradients (p_v / BT ~ 1e-8) to underflow below FP16's
+        # 5.96e-8 subnormal floor (95% negative-class gradient error & divergence).
         self._liger_ce = (
-            LigerFusedLinearCrossEntropyLoss() if _LIGER_AVAILABLE else None
+            LigerFusedLinearCrossEntropyLoss(reduction="sum", accum_dtype=torch.float32)
+            if _LIGER_AVAILABLE else None
         )
 
         self.apply(self._init_weights)
@@ -325,6 +392,8 @@ class MiniPLE(nn.Module):
     def _init_weights(module: nn.Module) -> None:
         if isinstance(module, nn.Linear):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            if module.bias is not None:
+                nn.init.zeros_(module.bias)
         elif isinstance(module, nn.Embedding):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
@@ -372,12 +441,30 @@ class MiniPLE(nn.Module):
         layer_ples = self._build_ple(input_ids, token_emb).unbind(dim=2)
         mask = self.local_mask[:t, :t]
 
+        ckpt_layers = self.cfg.n_layers if self.cfg.grad_ckpt_layers < 0 else self.cfg.grad_ckpt_layers
+        # Order layers cheapest-to-recompute first (local before global) for block mode.
+        if self.cfg.gradient_checkpointing and self.training and ckpt_layers < self.cfg.n_layers:
+            local_idx = [i for i, ch in enumerate(self.cfg.attention_pattern) if ch == "L"]
+            global_idx = [i for i, ch in enumerate(self.cfg.attention_pattern) if ch == "G"]
+            ckpt_set = set((local_idx + global_idx)[:ckpt_layers])
+        else:
+            ckpt_set = None
+
         for index, (block, layer_ple) in enumerate(zip(self.blocks, layer_ples)):
-            if self.cfg.gradient_checkpointing and self.training:
+            should_ckpt = (
+                self.cfg.gradient_checkpointing
+                and self.training
+                and (ckpt_set is None or index in ckpt_set)
+            )
+            if should_ckpt and self.cfg.grad_ckpt_mode == "block":
                 x = checkpoint(block, x, layer_ple, mask, use_reentrant=False)
             else:
-                x = block(x, layer_ple, mask,
-                          kv_cache[index] if kv_cache is not None else None, cache_lengths)
+                x = block(
+                    x, layer_ple, mask,
+                    kv_cache[index] if kv_cache is not None else None,
+                    cache_lengths,
+                    checkpoint_mlp=(should_ckpt and self.cfg.grad_ckpt_mode == "mlp"),
+                )
 
         hidden = self.final_norm(x).to(x.dtype)
         if cache_lengths is not None:
@@ -484,7 +571,7 @@ class MiniPLE(nn.Module):
     def _liger_linear_ce(self, weight, hidden, targets):
         # Liger already runs fused CUDA kernels. Keep its Python dispatch outside
         # Dynamo: some supported torch/Liger versions fail tracing that dispatch.
-        return self._liger_ce(weight, hidden, targets)
+        return self._liger_ce(weight, hidden, targets) / hidden.size(0)
 
     def forward(
         self,
@@ -509,10 +596,19 @@ class MiniPLE(nn.Module):
                     raise ValueError("sampled_targets must have one label per hidden row")
                 # Gather candidate rows from the tied input/output embedding.
                 # Keep the temporary small while gradients scatter to FP32 weights.
+                # Under FP16 with Liger (reduction="sum"), keep sampled_weight in FP32
+                # so Liger preserves FP32 grad_weight without FP16 overflow/precision loss.
                 sampled_weight = self.token_embedding.weight.index_select(
                     0, sampled_candidates
                 )
-                if hidden.dtype in {torch.float16, torch.bfloat16}:
+                use_liger_fp16 = (
+                    hidden.is_cuda
+                    and hidden.dtype == torch.float16
+                    and self.cfg.loss_backend in {"auto", "liger"}
+                    and self._liger_ce is not None
+                    and torch.is_autocast_enabled(hidden.device.type)
+                )
+                if hidden.dtype in {torch.float16, torch.bfloat16} and not use_liger_fp16:
                     sampled_weight = sampled_weight.to(dtype=hidden.dtype)
                 loss = self._linear_ce(flat_h, flat_y, weight=sampled_weight)
             else:

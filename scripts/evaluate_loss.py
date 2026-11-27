@@ -10,6 +10,7 @@ import sys
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from attention_sinks import FLASH_ATTN_AVAILABLE
 from model import MiniPLE, MiniPLEConfig
 from train import MemmapTokenLoader, choose_device, choose_dtype, evaluate, load_metadata, sha256_file
 from validation_reference import TOKENIZER_SHA256, VALIDATION_SHA256
@@ -58,7 +59,7 @@ def main():
     cfg = MiniPLEConfig.from_checkpoint(state["model_config"])
     if cfg.vocab_size != 32768 or cfg.max_seq_len != SEQ_LEN:
         raise ValueError("Course scoring requires vocabulary 32768 and context 2048")
-    cfg.attn_backend = "flash" if device.type == "cuda" else "sdpa"
+    cfg.attn_backend = "flash" if (device.type == "cuda" and FLASH_ATTN_AVAILABLE) else "sdpa"
     cfg.loss_backend = "liger" if device.type == "cuda" else "chunked"
     cfg.gradient_checkpointing = False
     model = MiniPLE(cfg)

@@ -157,8 +157,19 @@ def parse_args():
     p.add_argument("--mix-start-tokens", type=int, default=1_500_000_000,
                    help="Switch from L2-only to the 75/12.5/12.5 mixture after this many tokens")
     p.add_argument("--micro-batch", type=int, default=20)
+    p.add_argument(
+        "--physical-micro-batch",
+        type=int,
+        default=0,
+        help="Physical sequences per forward/backward call (0 = same as --micro-batch); must divide --micro-batch",
+    )
     p.add_argument("--grad-accum", type=int, default=4)
     p.add_argument("--seq-len", type=int, default=2048)
+    p.add_argument(
+        "--allow-pilot-subset",
+        action="store_true",
+        help="Allow --mix-start-tokens <= prepared metadata mix_start_tokens for bounded pilot runs on canonical data",
+    )
 
     # Muon hidden matrices and auxiliary AdamW use independent peak rates.
     p.add_argument("--lr", type=float, default=6e-4)
@@ -183,6 +194,12 @@ def parse_args():
         type=int,
         default=128,
         help="Number of fixed-length validation sequences per evaluation; independent of training micro-batch",
+    )
+    p.add_argument(
+        "--eval-batch-size",
+        type=int,
+        default=0,
+        help="Batch size used during validation evaluation (0 = same as --micro-batch)",
     )
     p.add_argument(
         "--save-interval",
@@ -215,7 +232,43 @@ def parse_args():
         default="max-autotune-no-cudagraphs",
     )
     p.add_argument("--grad-checkpointing", action="store_true")
+    p.add_argument(
+        "--grad-ckpt-layers",
+        type=int,
+        default=-1,
+        help="Number of layers to checkpoint when --grad-checkpointing is set (-1 = all)",
+    )
+    p.add_argument(
+        "--grad-ckpt-mode",
+        choices=["block", "mlp"],
+        default="block",
+        help="Checkpointing granularity: 'block' (full layer) or 'mlp' (MLP+PLE only, never recompute attention)",
+    )
     p.add_argument("--ce-chunk-size", type=int, default=2048)
+    p.add_argument(
+        "--d-ff",
+        type=int,
+        default=3072,
+        help="MLP hidden width (use 2816 for exact iso-param G1-Elementwise)",
+    )
+    p.add_argument(
+        "--attention-sink",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Use learned zero-value attention sinks",
+    )
+    p.add_argument(
+        "--attn-gate",
+        choices=["none", "headwise", "elementwise"],
+        default="none",
+        help="Post-SDPA sigmoid attention output gate (arXiv:2505.06708 G1)",
+    )
+    p.add_argument(
+        "--attn-gate-bias",
+        action="store_true",
+        default=False,
+        help="Add learnable bias to attention gate projection",
+    )
     p.add_argument("--device", default="auto", help="auto, cuda, mps, cpu, cuda:0, ...")
     p.add_argument("--dtype", choices=["auto", "bf16", "fp16", "fp32"], default="auto")
 
@@ -331,13 +384,127 @@ def compile_training_model(raw_model: MiniPLE, mode: str) -> MiniPLE:
     return torch.compile(raw_model, mode=mode, dynamic=False)
 
 
+MAX_CONSECUTIVE_SKIPPED_STEPS = 10
+
+
+def validate_resume_model_config(cfg: MiniPLEConfig, args) -> None:
+    """Reject resuming a checkpoint whose architecture differs from CLI flags."""
+    checks = (
+        ("d_ff", args.d_ff),
+        ("use_attention_sink", args.attention_sink),
+        ("attn_gate", args.attn_gate),
+        ("attn_gate_bias", args.attn_gate_bias),
+    )
+    for field, expected in checks:
+        actual = getattr(cfg, field)
+        if actual != expected:
+            raise ValueError(
+                f"Resume architecture mismatch for {field}: checkpoint={actual!r}, "
+                f"CLI={expected!r}. Keep --d-ff, --attention-sink/--no-attention-sink, "
+                "--attn-gate, and --attn-gate-bias unchanged when resuming."
+            )
+
+
+def step_optimizer_with_scaler(
+    raw_model: nn.Module,
+    optimizer,
+    scaler: torch.amp.GradScaler,
+    loss_accum: torch.Tensor,
+    grad_clip: float,
+    device: torch.device,
+    consecutive_skipped: int,
+    max_consecutive_skipped: int = MAX_CONSECUTIVE_SKIPPED_STEPS,
+) -> tuple[float | None, bool, int, float, float]:
+    """Unscale, clip, and step with overnight-safe FP16 GradScaler overflow handling.
+
+    Returns:
+        (grad_norm_or_none, step_skipped, new_consecutive_skipped, scale_before, scale_after)
+    """
+    if not torch.isfinite(loss_accum):
+        raise RuntimeError(
+            f"Non-finite forward loss detected ({float(loss_accum.item())}); aborting training."
+        )
+    scaler_enabled = scaler.is_enabled()
+    scale_before = float(scaler.get_scale()) if scaler_enabled else 1.0
+    scaler.unscale_(optimizer)
+    grad_norm_t = torch.nn.utils.clip_grad_norm_(
+        raw_model.parameters(),
+        grad_clip,
+        foreach=(device.type == "cuda"),
+        error_if_nonfinite=not scaler_enabled,
+    )
+    scaler.step(optimizer)
+    scaler.update()
+    scale_after = float(scaler.get_scale()) if scaler_enabled else 1.0
+
+    grad_norm_val = float(grad_norm_t)
+    grad_finite = math.isfinite(grad_norm_val)
+    step_skipped = scaler_enabled and (scale_after < scale_before or not grad_finite)
+    if step_skipped:
+        new_consecutive = consecutive_skipped + 1
+        if new_consecutive >= max_consecutive_skipped:
+            raise RuntimeError(
+                f"FP16 GradScaler skipped {new_consecutive} consecutive optimizer steps "
+                f"(scale {scale_before:g} -> {scale_after:g}); aborting due to numerical divergence."
+            )
+        return (
+            grad_norm_val if grad_finite else None,
+            True,
+            new_consecutive,
+            scale_before,
+            scale_after,
+        )
+    return grad_norm_val, False, 0, scale_before, scale_after
+
+
+def resolve_physical_micro_batch(micro_batch: int, physical_micro_batch: int) -> tuple[int, int]:
+    """Validate and return (physical_micro_batch, n_chunks) for logical sub-chunking."""
+    if physical_micro_batch < 0:
+        raise ValueError("--physical-micro-batch must be non-negative")
+    phys_mb = physical_micro_batch or micro_batch
+    if phys_mb > micro_batch or micro_batch % phys_mb != 0:
+        raise ValueError(
+            f"--physical-micro-batch ({phys_mb}) must divide --micro-batch ({micro_batch})"
+        )
+    return phys_mb, micro_batch // phys_mb
+
+
+def validate_mix_boundary(
+    meta: dict[str, Any],
+    mix_start_steps: int,
+    tokens_per_step: int,
+    allow_pilot_subset: bool = False,
+) -> None:
+    """Verify --mix-start-tokens against prepared metadata (strict by default)."""
+    if "mix_start_tokens" not in meta:
+        return
+    meta_mix_start_steps = int(meta["mix_start_tokens"]) // tokens_per_step
+    if allow_pilot_subset:
+        if mix_start_steps > meta_mix_start_steps:
+            raise ValueError(
+                "Prepared data mix boundary is smaller than --mix-start-tokens"
+            )
+    elif meta_mix_start_steps != mix_start_steps:
+        raise ValueError("Prepared data mix boundary does not match --mix-start-tokens")
+
+
 @torch.no_grad()
-def evaluate(model, loader: MemmapTokenLoader, sequences: int, device, dtype):
+def evaluate(
+    model,
+    loader: MemmapTokenLoader,
+    sequences: int,
+    device,
+    dtype,
+    batch_size: int | None = None,
+):
     """Evaluate a fixed number of T-token sequences independent of micro-batch size."""
     if sequences <= 0:
         raise ValueError("--eval-sequences must be positive")
     if sequences * loader.seq_len + 1 > len(loader.tokens):
         raise ValueError("Validation file is too short for --eval-sequences without repeating data")
+    eval_bs = loader.batch_size if batch_size is None or batch_size == 0 else batch_size
+    if not 0 < eval_bs <= loader.batch_size:
+        raise ValueError("batch_size must be between 1 and the loader's configured batch size")
     was_training = model.training
     model.eval()
     old_state = loader.state_dict()
@@ -347,7 +514,7 @@ def evaluate(model, loader: MemmapTokenLoader, sequences: int, device, dtype):
     remaining = sequences
     try:
         while remaining > 0:
-            take = min(remaining, loader.batch_size)
+            take = min(remaining, eval_bs)
             x, y = loader.next_batch(batch_size=take)
             with autocast_context(device, dtype):
                 loss = model(x, y)
@@ -478,6 +645,10 @@ def main():
                  "log_interval", "ce_chunk_size"):
         if getattr(args, name) <= 0:
             raise ValueError(f"--{name.replace('_', '-')} must be positive")
+    if args.eval_batch_size < 0:
+        raise ValueError("--eval-batch-size must be non-negative")
+    phys_mb, n_chunks = resolve_physical_micro_batch(args.micro_batch, args.physical_micro_batch)
+    eval_batch_size = args.eval_batch_size or args.micro_batch
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     random.seed(args.seed)
@@ -512,11 +683,21 @@ def main():
         cfg = MiniPLEConfig.from_checkpoint(ckpt["model_config"])
         if cfg.vocab_size != vocab_size or cfg.max_seq_len != args.seq_len:
             raise ValueError("Resume vocabulary/context mismatch; keep data and --seq-len unchanged")
+        validate_resume_model_config(cfg, args)
     else:
-        cfg = MiniPLEConfig(vocab_size=vocab_size, max_seq_len=args.seq_len)
+        cfg = MiniPLEConfig(
+            vocab_size=vocab_size,
+            max_seq_len=args.seq_len,
+            d_ff=args.d_ff,
+            use_attention_sink=args.attention_sink,
+            attn_gate=args.attn_gate,
+            attn_gate_bias=args.attn_gate_bias,
+        )
     cfg.attn_backend = args.attn
     cfg.loss_backend = args.loss_backend
     cfg.gradient_checkpointing = args.grad_checkpointing
+    cfg.grad_ckpt_layers = args.grad_ckpt_layers
+    cfg.grad_ckpt_mode = args.grad_ckpt_mode
     cfg.ce_chunk_size = args.ce_chunk_size
     raw_model = MiniPLE(cfg).to(device)
     print(f"device: {device}; autocast dtype: {dtype}")
@@ -527,17 +708,22 @@ def main():
     print(f"position encoding: local=RoPE; global={'NoPE' if cfg.global_nope else 'RoPE'}")
     print(f"attention layout: {cfg.attention_pattern}")
     print(f"attention windows: local={cfg.local_window}; global/context={cfg.max_seq_len}")
-    print(f"learned attention sinks: {cfg.n_layers * cfg.n_heads} (one logit per head)")
+    print(f"MLP hidden width (d_ff): {cfg.d_ff}")
+    print(
+        f"learned attention sinks: {cfg.n_layers * cfg.n_heads if cfg.use_attention_sink else 0} "
+        f"({'one logit per head' if cfg.use_attention_sink else 'disabled'})"
+    )
+    print(f"attention output gate: {cfg.attn_gate} (bias={cfg.attn_gate_bias})")
 
     optimizer = make_optimizer(raw_model, args, device)
     scaler = torch.amp.GradScaler(
         device.type, enabled=(device.type in {"cuda", "mps"} and dtype == torch.float16)
     )
 
-    def loader(filename: str, seed_offset: int):
+    def loader(filename: str, seed_offset: int, batch_size: int | None = None):
         return MemmapTokenLoader(
             args.data_dir / filename,
-            args.micro_batch,
+            args.micro_batch if batch_size is None else batch_size,
             args.seq_len,
             device,
             args.seed + seed_offset,
@@ -548,7 +734,7 @@ def main():
     l2_decay_source = loader("decay_l2.bin", 20)
     qa_decay_source = loader("decay_l3_qa.bin", 30)
     style_decay_source = loader("decay_l3_style.bin", 40)
-    val_loader = loader("val_l2.bin", 50)
+    val_loader = loader("val_l2.bin", 50, batch_size=eval_batch_size)
     if args.eval_sequences * args.seq_len + 1 > len(val_loader.tokens):
         raise ValueError("Validation file is too short for --eval-sequences without repeating data")
 
@@ -584,9 +770,7 @@ def main():
     decay_scheduled_tokens = decay_steps * tokens_per_step
     total_scheduled_tokens = stage1_scheduled_tokens + decay_scheduled_tokens
     mix_start_scheduled_tokens = mix_start_steps * tokens_per_step
-    if ("mix_start_tokens" in meta
-            and int(meta["mix_start_tokens"]) // tokens_per_step != mix_start_steps):
-        raise ValueError("Prepared data mix boundary does not match --mix-start-tokens")
+    validate_mix_boundary(meta, mix_start_steps, tokens_per_step, allow_pilot_subset=args.allow_pilot_subset)
     required_tokens = {"stage1_l2.bin": mix_start_scheduled_tokens}
     curriculum = meta.get("curriculum", {})
     expected_stable = {"Ultra-FineWeb L2": 0.75,
@@ -648,6 +832,8 @@ def main():
         "decay_required_tokens": required_tokens,
         "dtype": str(dtype),
     }
+    if args.allow_pilot_subset:
+        schedule["pilot_subset"] = True
 
     print(f"effective tokens/update: {tokens_per_step:,}")
     print(
@@ -772,6 +958,8 @@ def main():
     recent_steps = 0
     window_tokens = 0
     window_start = time.perf_counter()
+    consecutive_skipped_steps = 0
+    total_skipped_steps = 0
     log_metrics(args.out_dir, "start", step=start_step, total_steps=total_steps,
                 resume=str(args.resume) if args.resume else None,
                 args={k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
@@ -813,6 +1001,7 @@ def main():
             if sampled_builder is not None else 0
         )
         actual_candidate_counts = []
+        loss_scale = args.grad_accum * n_chunks
         for _ in range(args.grad_accum):
             if requested_p:
                 x, y, cpu_targets = active_loader.next_batch(return_cpu_targets=True)
@@ -828,29 +1017,77 @@ def main():
                         target_pos = target_pos.pin_memory()
                     candidates = candidates.to(device, non_blocking=(device.type == "cuda"))
                     target_pos = target_pos.to(device, non_blocking=(device.type == "cuda"))
-                    with autocast_context(device, dtype):
-                        loss = model(
-                            x, y, sampled_candidates=candidates, sampled_targets=target_pos
-                        ) / args.grad_accum
+                    if n_chunks == 1:
+                        with autocast_context(device, dtype):
+                            loss = model(
+                                x, y, sampled_candidates=candidates, sampled_targets=target_pos
+                            ) / loss_scale
+                        loss_accum.add_(loss.detach().float())
+                        scaler.scale(loss).backward()
+                    else:
+                        target_pos_2d = target_pos.view(args.micro_batch, args.seq_len)
+                        for c in range(n_chunks):
+                            s = c * phys_mb
+                            e = s + phys_mb
+                            with autocast_context(device, dtype):
+                                loss = model(
+                                    x[s:e], y[s:e],
+                                    sampled_candidates=candidates,
+                                    sampled_targets=target_pos_2d[s:e].reshape(-1),
+                                ) / loss_scale
+                            loss_accum.add_(loss.detach().float())
+                            scaler.scale(loss).backward()
                 else:
-                    with autocast_context(device, dtype):
-                        loss = model(x, y) / args.grad_accum
+                    if n_chunks == 1:
+                        with autocast_context(device, dtype):
+                            loss = model(x, y) / loss_scale
+                        loss_accum.add_(loss.detach().float())
+                        scaler.scale(loss).backward()
+                    else:
+                        for c in range(n_chunks):
+                            s = c * phys_mb
+                            e = s + phys_mb
+                            with autocast_context(device, dtype):
+                                loss = model(x[s:e], y[s:e]) / loss_scale
+                            loss_accum.add_(loss.detach().float())
+                            scaler.scale(loss).backward()
             else:
                 x, y = active_loader.next_batch()
                 actual_candidate_counts.append(vocab_size)
-                with autocast_context(device, dtype):
-                    loss = model(x, y) / args.grad_accum
-            loss_accum.add_(loss.detach().float())
-            scaler.scale(loss).backward()
+                if n_chunks == 1:
+                    with autocast_context(device, dtype):
+                        loss = model(x, y) / loss_scale
+                    loss_accum.add_(loss.detach().float())
+                    scaler.scale(loss).backward()
+                else:
+                    for c in range(n_chunks):
+                        s = c * phys_mb
+                        e = s + phys_mb
+                        with autocast_context(device, dtype):
+                            loss = model(x[s:e], y[s:e]) / loss_scale
+                        loss_accum.add_(loss.detach().float())
+                        scaler.scale(loss).backward()
 
-        scaler.unscale_(optimizer)
-        grad_norm = torch.nn.utils.clip_grad_norm_(
-            raw_model.parameters(), args.grad_clip, foreach=(device.type == "cuda"),
-            error_if_nonfinite=True,
+        grad_norm, step_skipped, consecutive_skipped_steps, scale_before, scale_after = (
+            step_optimizer_with_scaler(
+                raw_model,
+                optimizer,
+                scaler,
+                loss_accum,
+                args.grad_clip,
+                device,
+                consecutive_skipped_steps,
+            )
         )
-        scaler.step(optimizer)
-        scaler.update()
         optimizer.zero_grad(set_to_none=True)
+        if step_skipped:
+            total_skipped_steps += 1
+            print(
+                f"[warn] {time.strftime('%Y-%m-%d %H:%M:%S')} step {step + 1}: "
+                f"FP16 GradScaler overflow; optimizer step skipped "
+                f"(scale {scale_before:g} -> {scale_after:g}, "
+                f"consecutive={consecutive_skipped_steps}, total_skipped={total_skipped_steps})"
+            )
 
         recent_loss.add_(loss_accum)
         recent_steps += 1
@@ -863,8 +1100,15 @@ def main():
             tok_s = window_tokens / max(elapsed, 1e-9)
             avg_loss = float((recent_loss / max(1, recent_steps)).item())
             mem = ""
+            mem_metrics: dict[str, float] = {}
             if device.type == "cuda":
-                mem = f" | peak {torch.cuda.max_memory_allocated()/2**30:.2f} GiB"
+                peak_alloc = torch.cuda.max_memory_allocated() / 2**30
+                peak_resv = torch.cuda.max_memory_reserved() / 2**30
+                mem = f" | peak {peak_alloc:.2f}/{peak_resv:.2f} GiB"
+                mem_metrics = {
+                    "peak_allocated_gib": peak_alloc,
+                    "peak_reserved_gib": peak_resv,
+                }
                 torch.cuda.reset_peak_memory_stats()
             processed = (step + 1) * tokens_per_step
             p_min = min(actual_candidate_counts)
@@ -873,18 +1117,26 @@ def main():
                 "full" if p_min >= vocab_size else
                 f"P={p_min:,}" if p_min == p_max else f"P={p_min:,}-{p_max:,}"
             )
+            grad_str = "inf/skip" if grad_norm is None else f"{grad_norm:.2f}"
             print(
                 f"step {step+1:6d}/{total_steps} | {stage:18s} | "
                 f"tokens {processed/1e6:7.1f}M | loss {avg_loss:.4f} | "
-                f"lr {lr:.2e} | grad {float(grad_norm):.2f} | "
+                f"lr {lr:.2e} | grad {grad_str} | "
                 f"softmax {softmax_status} | {tok_s:,.0f} tok/s{mem}"
             )
+            opt_diag = {
+                k: (v if math.isfinite(v) else None)
+                for k, v in optimizer.diagnostics().items()
+            }
             log_metrics(args.out_dir, "train", step=step + 1, tokens=processed,
                         stage=stage, loss=avg_loss, averaged_steps=recent_steps,
-                        lr=lr, grad_norm=float(grad_norm), tokens_per_second=tok_s,
+                        lr=lr, grad_norm=grad_norm, tokens_per_second=tok_s,
                         candidate_min=p_min, candidate_max=p_max,
+                        grad_scale=scale_after, skipped_steps=total_skipped_steps,
+                        step_skipped=step_skipped,
+                        **mem_metrics,
                         **{"muon_lr": optimizer.param_groups[0]["lr"],
-                           **optimizer.diagnostics()})
+                           **opt_diag})
             recent_loss.zero_()
             recent_steps = 0
             window_tokens = 0
@@ -892,7 +1144,10 @@ def main():
 
         if (args.eval_interval > 0 and (step + 1) % args.eval_interval == 0) or step + 1 == total_steps:
             # Avoid compiling a second train/eval graph and a partial-batch graph.
-            val_loss = evaluate(raw_model, val_loader, args.eval_sequences, device, dtype)
+            val_loss = evaluate(
+                raw_model, val_loader, args.eval_sequences, device, dtype,
+                batch_size=eval_batch_size,
+            )
             print(f"  validation L2 loss: {val_loss:.4f} | ppl {math.exp(min(val_loss, 20)):.2f}")
             log_metrics(args.out_dir, "validation", step=step + 1,
                         tokens=(step + 1) * tokens_per_step, loss=val_loss,
