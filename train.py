@@ -269,6 +269,30 @@ def parse_args():
         default=False,
         help="Add learnable bias to attention gate projection",
     )
+    p.add_argument(
+        "--value-residual",
+        action="store_true",
+        default=False,
+        help="Blend layer-0 V into deeper layers with learned per-KV-head sigmoid gate (ResFormer, arXiv:2410.17897)",
+    )
+    p.add_argument(
+        "--x0-residual",
+        action="store_true",
+        default=False,
+        help="Add learned per-layer x0 initial embedding residual skip (modded-nanoGPT)",
+    )
+    p.add_argument(
+        "--cooldown-schedule",
+        choices=["linear", "sqrt", "cosine"],
+        default="linear",
+        help="WSD cooldown decay curve: linear (stock), sqrt (1-sqrt, arXiv:2405.18392), or cosine",
+    )
+    p.add_argument(
+        "--allow-cooldown-branch",
+        action="store_true",
+        default=False,
+        help="Allow changing --cooldown-schedule when resuming at or before stage1_end (step <= stage1_steps)",
+    )
     p.add_argument("--device", default="auto", help="auto, cuda, mps, cpu, cuda:0, ...")
     p.add_argument("--dtype", choices=["auto", "bf16", "fp16", "fp32"], default="auto")
 
@@ -327,8 +351,9 @@ def wsd_lr(
     stage1_steps: int,
     base_lr: float,
     warmup_steps: int,
+    cooldown_schedule: str = "linear",
 ) -> float:
-    """Warmup -> Stable -> linear Decay to zero."""
+    """Warmup -> Stable -> Decay to zero (linear, 1-sqrt, or cosine)."""
     warmup_steps = max(1, int(warmup_steps))
 
     if step < warmup_steps:
@@ -343,7 +368,13 @@ def wsd_lr(
     if decay_steps == 1:
         return 0.0
     frac = min(1.0, decay_index / (decay_steps - 1))
-    return base_lr * (1.0 - frac)
+    if cooldown_schedule == "linear":
+        return base_lr * (1.0 - frac)
+    if cooldown_schedule == "sqrt":
+        return base_lr * (1.0 - math.sqrt(frac))
+    if cooldown_schedule == "cosine":
+        return base_lr * 0.5 * (1.0 + math.cos(math.pi * frac))
+    raise ValueError(f"Unsupported cooldown_schedule: {cooldown_schedule!r}")
 
 
 def save_checkpoint(
@@ -394,15 +425,36 @@ def validate_resume_model_config(cfg: MiniPLEConfig, args) -> None:
         ("use_attention_sink", args.attention_sink),
         ("attn_gate", args.attn_gate),
         ("attn_gate_bias", args.attn_gate_bias),
+        ("use_value_residual", getattr(args, "value_residual", False)),
+        ("use_x0_residual", getattr(args, "x0_residual", False)),
     )
     for field, expected in checks:
         actual = getattr(cfg, field)
         if actual != expected:
             raise ValueError(
                 f"Resume architecture mismatch for {field}: checkpoint={actual!r}, "
-                f"CLI={expected!r}. Keep --d-ff, --attention-sink/--no-attention-sink, "
-                "--attn-gate, and --attn-gate-bias unchanged when resuming."
+                f"CLI={expected!r}. Keep architecture flags unchanged when resuming."
             )
+
+
+def validate_cooldown_resume(
+    ckpt_schedule: dict[str, Any],
+    cooldown_schedule: str,
+    start_step: int,
+    stage1_steps: int,
+    allow_cooldown_branch: bool = False,
+) -> None:
+    """Enforce matching cooldown schedule on resume unless explicitly branching before cooldown."""
+    prev_cooldown = ckpt_schedule.get("cooldown_schedule", "linear")
+    if prev_cooldown == cooldown_schedule:
+        return
+    if allow_cooldown_branch and start_step <= stage1_steps:
+        return
+    raise ValueError(
+        f"Resume cooldown-schedule mismatch: checkpoint={prev_cooldown!r}, "
+        f"current={cooldown_schedule!r} (start_step={start_step}, stage1_steps={stage1_steps}). "
+        "Pass --allow-cooldown-branch only when branching at or before stage1_end."
+    )
 
 
 def step_optimizer_with_scaler(
@@ -692,6 +744,8 @@ def main():
             use_attention_sink=args.attention_sink,
             attn_gate=args.attn_gate,
             attn_gate_bias=args.attn_gate_bias,
+            use_value_residual=args.value_residual,
+            use_x0_residual=args.x0_residual,
         )
     cfg.attn_backend = args.attn
     cfg.loss_backend = args.loss_backend
@@ -714,6 +768,8 @@ def main():
         f"({'one logit per head' if cfg.use_attention_sink else 'disabled'})"
     )
     print(f"attention output gate: {cfg.attn_gate} (bias={cfg.attn_gate_bias})")
+    print(f"cross-layer residuals: value_residual={cfg.use_value_residual}; x0_residual={cfg.use_x0_residual}")
+    print(f"cooldown schedule: {args.cooldown_schedule}")
 
     optimizer = make_optimizer(raw_model, args, device)
     scaler = torch.amp.GradScaler(
@@ -831,9 +887,12 @@ def main():
         "decay_data": "l3_mix",
         "decay_required_tokens": required_tokens,
         "dtype": str(dtype),
+        "cooldown_schedule": args.cooldown_schedule,
     }
     if args.allow_pilot_subset:
         schedule["pilot_subset"] = True
+    if args.allow_cooldown_branch:
+        schedule["cooldown_branch"] = True
 
     print(f"effective tokens/update: {tokens_per_step:,}")
     print(
@@ -920,6 +979,13 @@ def main():
                     f"Resume peak-LR mismatch: checkpoint={ckpt_lr}, current={schedule['lr']}. "
                     "Keep --lr unchanged when resuming/branching."
                 )
+            validate_cooldown_resume(
+                ckpt_schedule,
+                args.cooldown_schedule,
+                int(ckpt["step"]) + 1,
+                stage1_steps,
+                allow_cooldown_branch=args.allow_cooldown_branch,
+            )
         start_step = int(ckpt["step"]) + 1
         restore_loader_states(
             ckpt.get("loader_states", {}),
@@ -986,6 +1052,7 @@ def main():
             stage1_steps,
             1.0,
             warmup_steps,
+            cooldown_schedule=args.cooldown_schedule,
         )
         lr = args.lr * lr_factor
         for group in optimizer.param_groups:

@@ -52,6 +52,10 @@ class MiniPLEConfig:
     attn_gate: str = "none"  # "none" | "headwise" | "elementwise"
     attn_gate_bias: bool = False
 
+    # Cross-layer value residual (ResFormer, arXiv:2410.17897) and x0 skip (modded-nanoGPT).
+    use_value_residual: bool = False
+    use_x0_residual: bool = False
+
     dropout: float = 0.0
     rope_base: float = 10_000.0
     rms_eps: float = 1e-6
@@ -112,6 +116,10 @@ class MiniPLEConfig:
             raise ValueError("attn_gate_bias must be a boolean")
         if self.attn_gate_bias and self.attn_gate == "none":
             raise ValueError("attn_gate_bias=True requires attn_gate != 'none'")
+        if not isinstance(self.use_value_residual, bool):
+            raise ValueError("use_value_residual must be a boolean")
+        if not isinstance(self.use_x0_residual, bool):
+            raise ValueError("use_x0_residual must be a boolean")
         if self.attn_backend not in {"auto", "flash", "sdpa"}:
             raise ValueError("attn_backend must be one of: auto, flash, sdpa")
         if self.loss_backend not in {"auto", "torch", "liger", "chunked"}:
@@ -147,10 +155,11 @@ class RotaryEmbedding(nn.Module):
 
 
 class GQAAttention(nn.Module):
-    def __init__(self, cfg: MiniPLEConfig, is_local: bool):
+    def __init__(self, cfg: MiniPLEConfig, is_local: bool, layer_idx: int = 0):
         super().__init__()
         self.cfg = cfg
         self.is_local = is_local
+        self.layer_idx = layer_idx
         self.kv_repeat = cfg.n_heads // cfg.n_kv_heads
 
         self.norm = nn.RMSNorm(cfg.d_model, eps=cfg.rms_eps)
@@ -179,6 +188,10 @@ class GQAAttention(nn.Module):
             self.gate_proj = nn.Linear(cfg.d_model, cfg.n_heads, bias=cfg.attn_gate_bias)
         else:
             self.gate_proj = None
+        self.v_res_logit = (
+            nn.Parameter(torch.zeros(cfg.n_kv_heads))
+            if (cfg.use_value_residual and layer_idx > 0) else None
+        )
 
         self.out_proj = nn.Linear(self.q_width, cfg.d_model, bias=False)
 
@@ -209,8 +222,15 @@ class GQAAttention(nn.Module):
         return (_FLASH_ATTN_AVAILABLE and x.is_cuda
                 and x.dtype in {torch.float16, torch.bfloat16})
 
-    def forward(self, x: torch.Tensor, local_mask: Optional[torch.Tensor],
-                kv_cache=None, cache_lengths=None) -> torch.Tensor:
+    def forward(
+        self,
+        x: torch.Tensor,
+        local_mask: Optional[torch.Tensor],
+        kv_cache=None,
+        cache_lengths=None,
+        v0: Optional[torch.Tensor] = None,
+        return_v: bool = False,
+    ):
         b, t, _ = x.shape
         h = self.norm(x)
 
@@ -222,6 +242,10 @@ class GQAAttention(nn.Module):
         q = q.view(b, t, self.cfg.n_heads, self.cfg.head_dim)
         k = k.view(b, t, self.cfg.n_kv_heads, self.cfg.head_dim)
         v = v.view(b, t, self.cfg.n_kv_heads, self.cfg.head_dim)
+        v_raw = v
+        if self.v_res_logit is not None and v0 is not None:
+            lam = torch.sigmoid(self.v_res_logit).to(v.dtype)[None, None, :, None]
+            v = (1.0 - lam) * v + lam * v0.to(v.dtype)
 
         # Older RMSNorm implementations can promote activations with FP32 weights.
         q = self.q_norm(q).to(v.dtype)
@@ -234,7 +258,8 @@ class GQAAttention(nn.Module):
                 rotary_sin=self.rope.sin if self.rope is not None else None,
             )
             out = self._apply_attn_gate(out.reshape(b, t, self.q_width), h)
-            return self.out_proj(out)
+            res = self.out_proj(out)
+            return (res, v_raw) if return_v else res
 
         if self.rope is not None:
             q = self.rope(q)
@@ -275,7 +300,8 @@ class GQAAttention(nn.Module):
             out = out.transpose(1, 2).contiguous().view(b, t, self.q_width)
 
         out = self._apply_attn_gate(out, h)
-        return self.out_proj(out)
+        res = self.out_proj(out)
+        return (res, v_raw) if return_v else res
 
 
 class ReLU2MLP(nn.Module):
@@ -309,11 +335,18 @@ class PLEInjection(nn.Module):
 
 
 class MiniPLEBlock(nn.Module):
-    def __init__(self, cfg: MiniPLEConfig, is_local: bool):
+    def __init__(self, cfg: MiniPLEConfig, is_local: bool, layer_idx: int = 0):
         super().__init__()
-        self.attn = GQAAttention(cfg, is_local=is_local)
+        self.layer_idx = layer_idx
+        self.attn = GQAAttention(cfg, is_local=is_local, layer_idx=layer_idx)
         self.mlp = ReLU2MLP(cfg)
         self.ple = PLEInjection(cfg)
+        if cfg.use_x0_residual:
+            self.x_resid_scale = nn.Parameter(torch.ones(1))
+            self.x0_resid_scale = nn.Parameter(torch.zeros(1))
+        else:
+            self.x_resid_scale = None
+            self.x0_resid_scale = None
 
     def _mlp_and_ple(self, x: torch.Tensor, ple: torch.Tensor) -> torch.Tensor:
         x = x + self.mlp(x).to(x.dtype)
@@ -328,11 +361,25 @@ class MiniPLEBlock(nn.Module):
         kv_cache=None,
         cache_lengths=None,
         checkpoint_mlp: bool = False,
-    ) -> torch.Tensor:
-        x = x + self.attn(x, local_mask, kv_cache, cache_lengths).to(x.dtype)
+        v0: Optional[torch.Tensor] = None,
+        x0: Optional[torch.Tensor] = None,
+        return_v: bool = False,
+    ):
+        if self.x_resid_scale is not None and x0 is not None:
+            x = self.x_resid_scale.to(x.dtype) * x + self.x0_resid_scale.to(x.dtype) * x0
+        attn_res = self.attn(
+            x, local_mask, kv_cache, cache_lengths, v0=v0, return_v=return_v
+        )
+        if return_v:
+            attn_out, v_out = attn_res
+        else:
+            attn_out, v_out = attn_res, None
+        x = x + attn_out.to(x.dtype)
         if checkpoint_mlp and self.training:
-            return checkpoint(self._mlp_and_ple, x, ple, use_reentrant=False)
-        return self._mlp_and_ple(x, ple)
+            x = checkpoint(self._mlp_and_ple, x, ple, use_reentrant=False)
+        else:
+            x = self._mlp_and_ple(x, ple)
+        return (x, v_out) if return_v else x
 
 
 class MiniPLE(nn.Module):
@@ -362,8 +409,8 @@ class MiniPLE(nn.Module):
 
         self.blocks = nn.ModuleList(
             [
-                MiniPLEBlock(cfg, is_local=(kind == "L"))
-                for kind in cfg.attention_pattern
+                MiniPLEBlock(cfg, is_local=(kind == "L"), layer_idx=idx)
+                for idx, kind in enumerate(cfg.attention_pattern)
             ]
         )
         self.final_norm = nn.RMSNorm(cfg.d_model, eps=cfg.rms_eps)
@@ -450,21 +497,43 @@ class MiniPLE(nn.Module):
         else:
             ckpt_set = None
 
+        x0 = x if self.cfg.use_x0_residual else None
+        v0: Optional[torch.Tensor] = None
         for index, (block, layer_ple) in enumerate(zip(self.blocks, layer_ples)):
             should_ckpt = (
                 self.cfg.gradient_checkpointing
                 and self.training
                 and (ckpt_set is None or index in ckpt_set)
             )
+            need_v0 = self.cfg.use_value_residual and index == 0
+            v0_in = v0 if (self.cfg.use_value_residual and index > 0) else None
             if should_ckpt and self.cfg.grad_ckpt_mode == "block":
-                x = checkpoint(block, x, layer_ple, mask, use_reentrant=False)
+                if need_v0:
+                    x, v0 = checkpoint(
+                        block, x, layer_ple, mask, None, None, False, None, x0, True,
+                        use_reentrant=False,
+                    )
+                elif v0_in is not None or x0 is not None:
+                    x = checkpoint(
+                        block, x, layer_ple, mask, None, None, False, v0_in, x0, False,
+                        use_reentrant=False,
+                    )
+                else:
+                    x = checkpoint(block, x, layer_ple, mask, use_reentrant=False)
             else:
-                x = block(
+                res = block(
                     x, layer_ple, mask,
                     kv_cache[index] if kv_cache is not None else None,
                     cache_lengths,
                     checkpoint_mlp=(should_ckpt and self.cfg.grad_ckpt_mode == "mlp"),
+                    v0=v0_in,
+                    x0=x0,
+                    return_v=need_v0,
                 )
+                if need_v0:
+                    x, v0 = res
+                else:
+                    x = res
 
         hidden = self.final_norm(x).to(x.dtype)
         if cache_lengths is not None:
