@@ -16,7 +16,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from model import MiniPLE, MiniPLEConfig
+from model import MiniPLE, MiniPLEConfig, TRACK_A_MAX_PARAMS, max_d_ff_under_cap
 from muon import MuonAdamW
 from sampled_softmax import CandidateBuilder, pr360_candidate_count, schedule_transitions
 from data_progress import read_progress, wait_for_tokens
@@ -282,6 +282,48 @@ def parse_args():
         help="Add learned per-layer x0 initial embedding residual skip (modded-nanoGPT)",
     )
     p.add_argument(
+        "--ngram-mode",
+        choices=["none", "replace", "hybrid"],
+        default="none",
+        help="Causal bigram PLE memory: none (stock unigram PLE), replace, or 50/50 hybrid",
+    )
+    p.add_argument(
+        "--ngram-buckets",
+        type=int,
+        default=32_768,
+        help="Number of hash buckets for causal bigram embeddings",
+    )
+    p.add_argument(
+        "--mtp-mode",
+        choices=["none", "hard", "soft"],
+        default="none",
+        help="Multi-Token Prediction (t+2 auxiliary head): none, hard, or soft (straight-through)",
+    )
+    p.add_argument(
+        "--mtp-weight",
+        type=float,
+        default=0.2,
+        help="Loss weight for the t+2 MTP auxiliary objective",
+    )
+    p.add_argument(
+        "--mtp-soft-alpha",
+        type=float,
+        default=0.5,
+        help="Soft-MTP self-distillation weight alpha in [0, 1]",
+    )
+    p.add_argument(
+        "--mtp-hidden-dim",
+        type=int,
+        default=1280,
+        help="Hidden width of the residual MTPProjectionHead",
+    )
+    p.add_argument(
+        "--auto-max-dff",
+        action="store_true",
+        default=False,
+        help="Automatically set d_ff to the largest multiple of 16 within the Track A parameter cap (161,145,617)",
+    )
+    p.add_argument(
         "--cooldown-schedule",
         choices=["linear", "sqrt", "cosine"],
         default="linear",
@@ -427,6 +469,10 @@ def validate_resume_model_config(cfg: MiniPLEConfig, args) -> None:
         ("attn_gate_bias", args.attn_gate_bias),
         ("use_value_residual", getattr(args, "value_residual", False)),
         ("use_x0_residual", getattr(args, "x0_residual", False)),
+        ("ngram_mode", getattr(args, "ngram_mode", "none")),
+        ("ngram_buckets", getattr(args, "ngram_buckets", 32_768)),
+        ("mtp_mode", getattr(args, "mtp_mode", "none")),
+        ("mtp_hidden_dim", getattr(args, "mtp_hidden_dim", 1280)),
     )
     for field, expected in checks:
         actual = getattr(cfg, field)
@@ -746,7 +792,17 @@ def main():
             attn_gate_bias=args.attn_gate_bias,
             use_value_residual=args.value_residual,
             use_x0_residual=args.x0_residual,
+            ngram_mode=args.ngram_mode,
+            ngram_buckets=args.ngram_buckets,
+            bos_token_id=int(meta.get("bos_token_id", 32_759)),
+            mtp_mode=args.mtp_mode,
+            mtp_weight=args.mtp_weight,
+            mtp_soft_alpha=args.mtp_soft_alpha,
+            mtp_hidden_dim=args.mtp_hidden_dim,
         )
+        if args.auto_max_dff:
+            cfg.d_ff = max_d_ff_under_cap(cfg, max_params=TRACK_A_MAX_PARAMS, align=16)
+            args.d_ff = cfg.d_ff
     cfg.attn_backend = args.attn
     cfg.loss_backend = args.loss_backend
     cfg.gradient_checkpointing = args.grad_checkpointing
@@ -754,10 +810,12 @@ def main():
     cfg.grad_ckpt_mode = args.grad_ckpt_mode
     cfg.ce_chunk_size = args.ce_chunk_size
     raw_model = MiniPLE(cfg).to(device)
+    param_counts = raw_model.parameter_breakdown()
     print(f"device: {device}; autocast dtype: {dtype}")
     print(
-        f"trainable parameters: {raw_model.num_parameters():,} "
-        f"({raw_model.num_parameters()/1e6:.3f}M)"
+        f"trainable parameters: {param_counts['trainable']:,} "
+        f"({param_counts['trainable']/1e6:.3f}M) | "
+        f"deployed: {param_counts['deployed']:,} | auxiliary: {param_counts['auxiliary']:,}"
     )
     print(f"position encoding: local=RoPE; global={'NoPE' if cfg.global_nope else 'RoPE'}")
     print(f"attention layout: {cfg.attention_pattern}")
@@ -769,6 +827,11 @@ def main():
     )
     print(f"attention output gate: {cfg.attn_gate} (bias={cfg.attn_gate_bias})")
     print(f"cross-layer residuals: value_residual={cfg.use_value_residual}; x0_residual={cfg.use_x0_residual}")
+    print(f"causal ngram PLE: mode={cfg.ngram_mode}; buckets={cfg.ngram_buckets:,}")
+    print(
+        f"multi-token prediction: mode={cfg.mtp_mode}; weight={cfg.mtp_weight}; "
+        f"soft_alpha={cfg.mtp_soft_alpha}; hidden_dim={cfg.mtp_hidden_dim}"
+    )
     print(f"cooldown schedule: {args.cooldown_schedule}")
 
     optimizer = make_optimizer(raw_model, args, device)
@@ -1020,7 +1083,14 @@ def main():
     optimizer.zero_grad(set_to_none=True)
     # Keep loss accumulation on-device; calling .item() per microbatch would
     # force a CUDA synchronization and materially reduce single-GPU throughput.
+    track_mtp = cfg.mtp_mode != "none" and cfg.mtp_weight > 0.0
+    aux_events_per_step = (
+        args.micro_batch * max(0, args.seq_len - 1) * args.grad_accum
+        if track_mtp else 0
+    )
     recent_loss = torch.zeros((), device=device, dtype=torch.float32)
+    recent_ntp_loss = torch.zeros((), device=device, dtype=torch.float32)
+    recent_mtp_loss = torch.zeros((), device=device, dtype=torch.float32)
     recent_steps = 0
     window_tokens = 0
     window_start = time.perf_counter()
@@ -1029,7 +1099,30 @@ def main():
     log_metrics(args.out_dir, "start", step=start_step, total_steps=total_steps,
                 resume=str(args.resume) if args.resume else None,
                 args={k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
-                model_config=asdict(cfg), schedule=schedule)
+                model_config=asdict(cfg), parameter_breakdown=param_counts, schedule=schedule)
+
+    def _run_microbatch_loss(x_in, y_in, *, sampled_candidates=None, sampled_targets=None):
+        with autocast_context(device, dtype):
+            if track_mtp:
+                res = model(
+                    x_in, y_in,
+                    sampled_candidates=sampled_candidates,
+                    sampled_targets=sampled_targets,
+                    return_loss_components=True,
+                )
+                loss_val = res["loss"] / loss_scale
+                ntp_val = res["ntp_loss"] / loss_scale
+                mtp_val = (
+                    res["mtp_loss"] / loss_scale
+                    if res["mtp_loss"] is not None else torch.zeros_like(ntp_val)
+                )
+                return loss_val, ntp_val, mtp_val
+            loss_val = model(
+                x_in, y_in,
+                sampled_candidates=sampled_candidates,
+                sampled_targets=sampled_targets,
+            ) / loss_scale
+            return loss_val, None, None
 
     for step in range(start_step, total_steps):
         lr_stage = "stable" if step < stage1_steps else "decay"
@@ -1060,6 +1153,8 @@ def main():
         optimizer.record_diagnostics = (step + 1) % args.log_interval == 0 or step == start_step
 
         loss_accum = torch.zeros((), device=device, dtype=torch.float32)
+        ntp_accum = torch.zeros((), device=device, dtype=torch.float32)
+        mtp_accum = torch.zeros((), device=device, dtype=torch.float32)
         requested_p = (
             pr360_candidate_count(
                 step, total_steps, vocab_size,
@@ -1085,54 +1180,66 @@ def main():
                     candidates = candidates.to(device, non_blocking=(device.type == "cuda"))
                     target_pos = target_pos.to(device, non_blocking=(device.type == "cuda"))
                     if n_chunks == 1:
-                        with autocast_context(device, dtype):
-                            loss = model(
-                                x, y, sampled_candidates=candidates, sampled_targets=target_pos
-                            ) / loss_scale
+                        loss, ntp_v, mtp_v = _run_microbatch_loss(
+                            x, y, sampled_candidates=candidates, sampled_targets=target_pos
+                        )
                         loss_accum.add_(loss.detach().float())
+                        if track_mtp:
+                            ntp_accum.add_(ntp_v.detach().float())
+                            mtp_accum.add_(mtp_v.detach().float())
                         scaler.scale(loss).backward()
                     else:
                         target_pos_2d = target_pos.view(args.micro_batch, args.seq_len)
                         for c in range(n_chunks):
                             s = c * phys_mb
                             e = s + phys_mb
-                            with autocast_context(device, dtype):
-                                loss = model(
-                                    x[s:e], y[s:e],
-                                    sampled_candidates=candidates,
-                                    sampled_targets=target_pos_2d[s:e].reshape(-1),
-                                ) / loss_scale
+                            loss, ntp_v, mtp_v = _run_microbatch_loss(
+                                x[s:e], y[s:e],
+                                sampled_candidates=candidates,
+                                sampled_targets=target_pos_2d[s:e].reshape(-1),
+                            )
                             loss_accum.add_(loss.detach().float())
+                            if track_mtp:
+                                ntp_accum.add_(ntp_v.detach().float())
+                                mtp_accum.add_(mtp_v.detach().float())
                             scaler.scale(loss).backward()
                 else:
                     if n_chunks == 1:
-                        with autocast_context(device, dtype):
-                            loss = model(x, y) / loss_scale
+                        loss, ntp_v, mtp_v = _run_microbatch_loss(x, y)
                         loss_accum.add_(loss.detach().float())
+                        if track_mtp:
+                            ntp_accum.add_(ntp_v.detach().float())
+                            mtp_accum.add_(mtp_v.detach().float())
                         scaler.scale(loss).backward()
                     else:
                         for c in range(n_chunks):
                             s = c * phys_mb
                             e = s + phys_mb
-                            with autocast_context(device, dtype):
-                                loss = model(x[s:e], y[s:e]) / loss_scale
+                            loss, ntp_v, mtp_v = _run_microbatch_loss(x[s:e], y[s:e])
                             loss_accum.add_(loss.detach().float())
+                            if track_mtp:
+                                ntp_accum.add_(ntp_v.detach().float())
+                                mtp_accum.add_(mtp_v.detach().float())
                             scaler.scale(loss).backward()
             else:
                 x, y = active_loader.next_batch()
                 actual_candidate_counts.append(vocab_size)
                 if n_chunks == 1:
-                    with autocast_context(device, dtype):
-                        loss = model(x, y) / loss_scale
+                    loss, ntp_v, mtp_v = _run_microbatch_loss(x, y)
                     loss_accum.add_(loss.detach().float())
+                    if track_mtp:
+                        ntp_accum.add_(ntp_v.detach().float())
+                        mtp_accum.add_(mtp_v.detach().float())
                     scaler.scale(loss).backward()
                 else:
                     for c in range(n_chunks):
                         s = c * phys_mb
                         e = s + phys_mb
-                        with autocast_context(device, dtype):
-                            loss = model(x[s:e], y[s:e]) / loss_scale
+                        loss, ntp_v, mtp_v = _run_microbatch_loss(x[s:e], y[s:e])
                         loss_accum.add_(loss.detach().float())
+                        if track_mtp:
+                            ntp_accum.add_(ntp_v.detach().float())
+                            mtp_accum.add_(mtp_v.detach().float())
                         scaler.scale(loss).backward()
 
         grad_norm, step_skipped, consecutive_skipped_steps, scale_before, scale_after = (
@@ -1157,6 +1264,9 @@ def main():
             )
 
         recent_loss.add_(loss_accum)
+        if track_mtp:
+            recent_ntp_loss.add_(ntp_accum)
+            recent_mtp_loss.add_(mtp_accum)
         recent_steps += 1
         window_tokens += tokens_per_step
 
@@ -1166,6 +1276,17 @@ def main():
             elapsed = time.perf_counter() - window_start
             tok_s = window_tokens / max(elapsed, 1e-9)
             avg_loss = float((recent_loss / max(1, recent_steps)).item())
+            mtp_metrics: dict[str, Any] = {}
+            mtp_str = ""
+            if track_mtp:
+                avg_ntp = float((recent_ntp_loss / max(1, recent_steps)).item())
+                avg_mtp = float((recent_mtp_loss / max(1, recent_steps)).item())
+                mtp_str = f" (ntp {avg_ntp:.4f} mtp {avg_mtp:.4f})"
+                mtp_metrics = {
+                    "ntp_loss": avg_ntp,
+                    "mtp_loss": avg_mtp,
+                    "auxiliary_prediction_events": (step + 1) * aux_events_per_step,
+                }
             mem = ""
             mem_metrics: dict[str, float] = {}
             if device.type == "cuda":
@@ -1187,7 +1308,7 @@ def main():
             grad_str = "inf/skip" if grad_norm is None else f"{grad_norm:.2f}"
             print(
                 f"step {step+1:6d}/{total_steps} | {stage:18s} | "
-                f"tokens {processed/1e6:7.1f}M | loss {avg_loss:.4f} | "
+                f"tokens {processed/1e6:7.1f}M | loss {avg_loss:.4f}{mtp_str} | "
                 f"lr {lr:.2e} | grad {grad_str} | "
                 f"softmax {softmax_status} | {tok_s:,.0f} tok/s{mem}"
             )
@@ -1201,10 +1322,14 @@ def main():
                         candidate_min=p_min, candidate_max=p_max,
                         grad_scale=scale_after, skipped_steps=total_skipped_steps,
                         step_skipped=step_skipped,
+                        **mtp_metrics,
                         **mem_metrics,
                         **{"muon_lr": optimizer.param_groups[0]["lr"],
                            **opt_diag})
             recent_loss.zero_()
+            if track_mtp:
+                recent_ntp_loss.zero_()
+                recent_mtp_loss.zero_()
             recent_steps = 0
             window_tokens = 0
             window_start = time.perf_counter()

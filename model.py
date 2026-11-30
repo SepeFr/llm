@@ -16,6 +16,10 @@ from attention_sinks import (
     sdpa_attention_with_sink,
     sdpa_local_attention_with_sink,
 )
+from mtp import MTPProjectionHead, soft_mtp_route
+from ngram_embeddings import CausalNgramPLE, DEFAULT_BOS_TOKEN_ID
+
+TRACK_A_MAX_PARAMS = 161_145_617
 
 try:
     from liger_kernel.transformers import LigerFusedLinearCrossEntropyLoss
@@ -55,6 +59,17 @@ class MiniPLEConfig:
     # Cross-layer value residual (ResFormer, arXiv:2410.17897) and x0 skip (modded-nanoGPT).
     use_value_residual: bool = False
     use_x0_residual: bool = False
+
+    # Causal N-Gram embeddings (replace or 50/50 hybrid with unigram PLE).
+    ngram_mode: str = "none"  # "none" | "replace" | "hybrid"
+    ngram_buckets: int = 32_768
+    bos_token_id: int = DEFAULT_BOS_TOKEN_ID
+
+    # Multi-Token Prediction (Hard-MTP / Soft-MTP, arXiv:2610.38331v1).
+    mtp_mode: str = "none"  # "none" | "hard" | "soft"
+    mtp_weight: float = 0.2
+    mtp_soft_alpha: float = 0.5
+    mtp_hidden_dim: int = 1280
 
     dropout: float = 0.0
     rope_base: float = 10_000.0
@@ -120,6 +135,22 @@ class MiniPLEConfig:
             raise ValueError("use_value_residual must be a boolean")
         if not isinstance(self.use_x0_residual, bool):
             raise ValueError("use_x0_residual must be a boolean")
+        if self.ngram_mode not in {"none", "replace", "hybrid"}:
+            raise ValueError("ngram_mode must be one of: none, replace, hybrid")
+        if self.ngram_buckets <= 0:
+            raise ValueError("ngram_buckets must be positive")
+        if self.ngram_mode == "hybrid" and self.ple_dim < 2:
+            raise ValueError("ngram_mode='hybrid' requires ple_dim >= 2")
+        if self.bos_token_id < 0 or (self.ngram_mode != "none" and self.bos_token_id >= self.vocab_size):
+            raise ValueError("bos_token_id must be non-negative (and < vocab_size when ngram_mode != 'none')")
+        if self.mtp_mode not in {"none", "hard", "soft"}:
+            raise ValueError("mtp_mode must be one of: none, hard, soft")
+        if self.mtp_weight < 0.0:
+            raise ValueError("mtp_weight must be non-negative")
+        if not (0.0 <= self.mtp_soft_alpha <= 1.0):
+            raise ValueError("mtp_soft_alpha must be in [0, 1]")
+        if self.mtp_hidden_dim <= 0:
+            raise ValueError("mtp_hidden_dim must be positive")
         if self.attn_backend not in {"auto", "flash", "sdpa"}:
             raise ValueError("attn_backend must be one of: auto, flash, sdpa")
         if self.loss_backend not in {"auto", "torch", "liger", "chunked"}:
@@ -400,8 +431,23 @@ class MiniPLE(nn.Module):
 
         self.token_embedding = nn.Embedding(cfg.vocab_size, cfg.d_model)
 
-        # One packed lookup gives every token a distinct PLE vector per layer.
-        self.ple_embedding = nn.Embedding(cfg.vocab_size, cfg.n_layers * cfg.ple_dim)
+        # One packed lookup gives every token a distinct PLE vector per layer,
+        # or causal hashed bigram memory (replace / 50-50 hybrid with PLE).
+        if cfg.ngram_mode == "none":
+            self.ple_embedding: Optional[nn.Embedding] = nn.Embedding(
+                cfg.vocab_size, cfg.n_layers * cfg.ple_dim
+            )
+            self.ngram_ple: Optional[CausalNgramPLE] = None
+        else:
+            self.ple_embedding = None
+            self.ngram_ple = CausalNgramPLE(
+                mode=cfg.ngram_mode,
+                vocab_size=cfg.vocab_size,
+                n_layers=cfg.n_layers,
+                ple_dim=cfg.ple_dim,
+                ngram_buckets=cfg.ngram_buckets,
+                bos_token_id=cfg.bos_token_id,
+            )
         self.ple_context_norm = nn.RMSNorm(cfg.d_model, eps=cfg.rms_eps)
         self.ple_context_proj = nn.Linear(
             cfg.d_model, cfg.n_layers * cfg.ple_dim, bias=False
@@ -414,6 +460,10 @@ class MiniPLE(nn.Module):
             ]
         )
         self.final_norm = nn.RMSNorm(cfg.d_model, eps=cfg.rms_eps)
+        self.mtp_head: Optional[MTPProjectionHead] = (
+            MTPProjectionHead(cfg.d_model, cfg.mtp_hidden_dim, cfg.rms_eps)
+            if cfg.mtp_mode != "none" else None
+        )
 
         # Shared local-causal mask for the portable SDPA fallback only.
         idx = torch.arange(cfg.max_seq_len)
@@ -449,9 +499,25 @@ class MiniPLE(nn.Module):
         for block in self.blocks:
             nn.init.zeros_(block.attn.out_proj.weight)
             nn.init.zeros_(block.mlp.fc2.weight)
+        if self.mtp_head is not None:
+            self.mtp_head.zero_init_residual()
 
     def num_parameters(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
+
+    def parameter_breakdown(self) -> dict[str, int]:
+        total = sum(p.numel() for p in self.parameters())
+        trainable = self.num_parameters()
+        auxiliary = (
+            sum(p.numel() for p in self.mtp_head.parameters())
+            if self.mtp_head is not None else 0
+        )
+        return {
+            "total": total,
+            "trainable": trainable,
+            "auxiliary": auxiliary,
+            "deployed": total - auxiliary,
+        }
 
     @staticmethod
     def _cast_embedding_activation(x: torch.Tensor) -> torch.Tensor:
@@ -465,17 +531,31 @@ class MiniPLE(nn.Module):
                 return x.to(dtype=target_dtype)
         return x
 
-    def _build_ple(self, input_ids: torch.Tensor, token_emb: torch.Tensor) -> torch.Tensor:
+    def _build_ple(
+        self,
+        input_ids: torch.Tensor,
+        token_emb: torch.Tensor,
+        prev_token_ids: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
         b, t = input_ids.shape
-        static = self.ple_embedding(input_ids).to(dtype=token_emb.dtype).view(
-            b, t, self.cfg.n_layers, self.cfg.ple_dim
-        )
+        if self.ngram_ple is not None:
+            static = self.ngram_ple(input_ids, dtype=token_emb.dtype, prev_token_ids=prev_token_ids)
+        else:
+            static = self.ple_embedding(input_ids).to(dtype=token_emb.dtype).view(
+                b, t, self.cfg.n_layers, self.cfg.ple_dim
+            )
         contextual = self.ple_context_proj(self.ple_context_norm(token_emb)).view(
             b, t, self.cfg.n_layers, self.cfg.ple_dim
         )
         return (static + contextual) * (1.0 / math.sqrt(2.0))
 
-    def _decoder(self, input_ids: torch.Tensor, kv_cache=None, cache_lengths=None) -> torch.Tensor:
+    def _decoder(
+        self,
+        input_ids: torch.Tensor,
+        kv_cache=None,
+        cache_lengths=None,
+        prev_token_ids: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
         _, t = input_ids.shape
         if t > self.cfg.max_seq_len:
             raise ValueError(
@@ -485,7 +565,7 @@ class MiniPLE(nn.Module):
         token_emb = self._cast_embedding_activation(self.token_embedding(input_ids))
         x = token_emb * math.sqrt(self.cfg.d_model)
         # Split once so backward assembles layer gradients together.
-        layer_ples = self._build_ple(input_ids, token_emb).unbind(dim=2)
+        layer_ples = self._build_ple(input_ids, token_emb, prev_token_ids=prev_token_ids).unbind(dim=2)
         mask = self.local_mask[:t, :t]
 
         ckpt_layers = self.cfg.n_layers if self.cfg.grad_ckpt_layers < 0 else self.cfg.grad_ckpt_layers
@@ -540,12 +620,20 @@ class MiniPLE(nn.Module):
             cache_lengths.add_(t)
         return hidden
 
-    def forward_cached(self, input_ids: torch.Tensor, kv_cache, cache_lengths) -> torch.Tensor:
+    def forward_cached(
+        self,
+        input_ids: torch.Tensor,
+        kv_cache,
+        cache_lengths,
+        prev_token_ids: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
         """Append tokens to the inference cache and project only the final position.
 
         Use inference.KVGenerator to allocate caches and enforce context bounds.
         """
-        hidden = self._decoder(input_ids, kv_cache, cache_lengths)
+        hidden = self._decoder(
+            input_ids, kv_cache, cache_lengths, prev_token_ids=prev_token_ids
+        )
         return F.linear(hidden[:, -1], self.token_embedding.weight)
 
     @staticmethod
@@ -649,12 +737,34 @@ class MiniPLE(nn.Module):
         return_logits: bool = False,
         sampled_candidates: Optional[torch.Tensor] = None,
         sampled_targets: Optional[torch.Tensor] = None,
+        compute_mtp: bool = True,
+        return_loss_components: bool = False,
     ):
         hidden = self._decoder(input_ids)
 
         loss = None
+        ntp_loss = None
+        mtp_loss = None
         if targets is not None:
-            flat_h = hidden.reshape(-1, self.cfg.d_model)
+            b, t, d = hidden.shape
+            use_mtp = (
+                self.mtp_head is not None
+                and self.training
+                and compute_mtp
+                and self.cfg.mtp_weight > 0.0
+                and t > 1
+            )
+            h_ntp = hidden
+            h_mtp = self.mtp_head(hidden[:, :-1, :]) if use_mtp else None
+            if use_mtp and self.cfg.mtp_mode == "soft":
+                h_ntp, h_mtp = soft_mtp_route(
+                    h_ntp,
+                    h_mtp,
+                    mtp_weight=self.cfg.mtp_weight,
+                    soft_alpha=self.cfg.mtp_soft_alpha,
+                )
+
+            flat_h = h_ntp.reshape(-1, d)
             if sampled_candidates is not None:
                 if sampled_targets is None:
                     raise ValueError("sampled_targets is required with sampled_candidates")
@@ -679,15 +789,64 @@ class MiniPLE(nn.Module):
                 )
                 if hidden.dtype in {torch.float16, torch.bfloat16} and not use_liger_fp16:
                     sampled_weight = sampled_weight.to(dtype=hidden.dtype)
-                loss = self._linear_ce(flat_h, flat_y, weight=sampled_weight)
+                ntp_loss = self._linear_ce(flat_h, flat_y, weight=sampled_weight)
+                if use_mtp:
+                    flat_y_mtp = sampled_targets.view(b, t)[:, 1:].reshape(-1)
+                    mtp_loss = self._linear_ce(
+                        h_mtp.reshape(-1, d), flat_y_mtp, weight=sampled_weight
+                    )
+                    loss = ntp_loss + self.cfg.mtp_weight * mtp_loss
+                else:
+                    loss = ntp_loss
             else:
                 flat_y = targets.reshape(-1)
-                loss = self._linear_ce(flat_h, flat_y)
+                ntp_loss = self._linear_ce(flat_h, flat_y)
+                if use_mtp:
+                    flat_y_mtp = targets[:, 1:].reshape(-1)
+                    mtp_loss = self._linear_ce(h_mtp.reshape(-1, d), flat_y_mtp)
+                    loss = ntp_loss + self.cfg.mtp_weight * mtp_loss
+                else:
+                    loss = ntp_loss
+
+            if return_loss_components and not return_logits:
+                return {
+                    "loss": loss,
+                    "ntp_loss": ntp_loss.detach(),
+                    "mtp_loss": mtp_loss.detach() if mtp_loss is not None else None,
+                }
             if not return_logits:
                 return loss
 
         logits = F.linear(hidden, self.token_embedding.weight)
-        return {"loss": loss, "logits": logits}
+        out = {"loss": loss, "logits": logits}
+        if return_loss_components:
+            out["ntp_loss"] = ntp_loss.detach() if ntp_loss is not None else None
+            out["mtp_loss"] = mtp_loss.detach() if mtp_loss is not None else None
+        return out
+
+
+def max_d_ff_under_cap(
+    cfg: MiniPLEConfig,
+    max_params: int = TRACK_A_MAX_PARAMS,
+    align: int = 16,
+) -> int:
+    """Compute the largest multiple-of-align d_ff whose MiniPLE parameter count <= max_params."""
+    if align <= 0:
+        raise ValueError("align must be positive")
+    from dataclasses import replace
+
+    probe_cfg = replace(cfg, d_ff=align)
+    with torch.device("meta"):
+        probe_model = MiniPLE(probe_cfg)
+        probe_params = probe_model.num_parameters()
+    mlp_params_per_unit = 2 * cfg.n_layers * cfg.d_model
+    non_mlp_params = probe_params - align * mlp_params_per_unit
+    budget = max_params - non_mlp_params
+    if budget < align * mlp_params_per_unit:
+        raise ValueError(
+            f"Non-MLP parameters ({non_mlp_params:,}) leave no room for d_ff >= {align} under cap {max_params:,}"
+        )
+    return (budget // (align * mlp_params_per_unit)) * align
 
 
 if __name__ == "__main__":
