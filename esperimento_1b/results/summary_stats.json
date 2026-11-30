@@ -1,0 +1,334 @@
+{
+  "pilot_300m_v3_lr15x_control": {
+    "status": "complete",
+    "start_step": 0,
+    "step": 1832,
+    "total_steps": 1832,
+    "progress_pct": 100.0,
+    "tokens": 300154880,
+    "target_tokens": 300154880,
+    "new_tokens_computed": 300154880,
+    "elapsed_seconds": 11764.8,
+    "elapsed_hours": 3.268,
+    "model_config": {
+      "d_ff": 3072,
+      "use_attention_sink": true,
+      "attn_gate": "none",
+      "attn_gate_bias": false,
+      "use_value_residual": false,
+      "use_x0_residual": false,
+      "gradient_checkpointing": true,
+      "grad_ckpt_layers": 4,
+      "grad_ckpt_mode": "mlp"
+    },
+    "optimizer_and_schedule": {
+      "lr": 0.0009,
+      "muon_lr": 0.0012,
+      "cooldown_schedule": "linear",
+      "cooldown_branch": false,
+      "resume_from": null,
+      "resume_checkpoint_sha256": null
+    },
+    "stage1_median_tok_s": 27853.4,
+    "decay_median_tok_s": 22604.6,
+    "peak_allocated_gib": 6.473,
+    "peak_reserved_gib": 6.498,
+    "total_skipped_steps": 0,
+    "last_train_loss": 3.1516,
+    "last_grad_norm": 0.1705,
+    "last_muon_update_rms": 0.1789,
+    "last_muon_weight_rms": 0.0429,
+    "delta_vs_v3_lr15x_control": 0.0,
+    "delta_vs_v2_control": -0.061504,
+    "best_val": {
+      "step": 1832,
+      "tokens": 300154880,
+      "ce": 3.445494,
+      "ppl": 31.3588
+    },
+    "last_val": {
+      "step": 1832,
+      "tokens": 300154880,
+      "ce": 3.445494,
+      "ppl": 31.3588
+    },
+    "validation_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "ce": 5.927383,
+        "ppl": 375.1714
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "ce": 5.011767,
+        "ppl": 150.1698
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "ce": 4.409853,
+        "ppl": 82.2574
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "ce": 4.138838,
+        "ppl": 62.7299
+      },
+      {
+        "step": 625,
+        "tokens": 102400000,
+        "ce": 4.001394,
+        "ppl": 54.6743
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "ce": 3.921746,
+        "ppl": 50.4885
+      },
+      {
+        "step": 875,
+        "tokens": 143360000,
+        "ce": 3.832807,
+        "ppl": 46.192
+      },
+      {
+        "step": 1000,
+        "tokens": 163840000,
+        "ce": 3.804686,
+        "ppl": 44.9111
+      },
+      {
+        "step": 1125,
+        "tokens": 184320000,
+        "ce": 3.705657,
+        "ppl": 40.6767
+      },
+      {
+        "step": 1250,
+        "tokens": 204800000,
+        "ce": 3.664478,
+        "ppl": 39.0358
+      },
+      {
+        "step": 1375,
+        "tokens": 225280000,
+        "ce": 3.60378,
+        "ppl": 36.7368
+      },
+      {
+        "step": 1500,
+        "tokens": 245760000,
+        "ce": 3.543777,
+        "ppl": 34.5973
+      },
+      {
+        "step": 1625,
+        "tokens": 266240000,
+        "ce": 3.499788,
+        "ppl": 33.1084
+      },
+      {
+        "step": 1750,
+        "tokens": 286720000,
+        "ce": 3.459288,
+        "ppl": 31.7943
+      },
+      {
+        "step": 1832,
+        "tokens": 300154880,
+        "ce": 3.445494,
+        "ppl": 31.3588
+      }
+    ],
+    "evaluate_loss_json": {
+      "checkpoint": "runs/pilot_300m_v3_lr15x_control/final_l3_mix.pt",
+      "checkpoint_sha256": "058ceeaeb5a0d13396ee8548fb1aa72ee9682b53ce7bd775e3cba3a6460aff7e",
+      "step": 1832,
+      "training_tokens": 300154880,
+      "loss": 3.445493832230568,
+      "perplexity": 31.3587655927239,
+      "full_vocabulary": true,
+      "sequences": 128,
+      "sequence_length": 2048,
+      "validation_tokens": 262144,
+      "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+      "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+      "batch_size": 4,
+      "device": "cuda",
+      "dtype": "torch.float16",
+      "torch_version": "2.8.0+cu128",
+      "attention_backend": "sdpa",
+      "loss_backend": "liger"
+    }
+  },
+  "pilot_300m_v3_lr15x_g1_2A": {
+    "status": "complete",
+    "start_step": 0,
+    "step": 1832,
+    "total_steps": 1832,
+    "progress_pct": 100.0,
+    "tokens": 300154880,
+    "target_tokens": 300154880,
+    "new_tokens_computed": 300154880,
+    "elapsed_seconds": 12490.0,
+    "elapsed_hours": 3.469,
+    "model_config": {
+      "d_ff": 3072,
+      "use_attention_sink": false,
+      "attn_gate": "elementwise",
+      "attn_gate_bias": false,
+      "use_value_residual": false,
+      "use_x0_residual": false,
+      "gradient_checkpointing": true,
+      "grad_ckpt_layers": 6,
+      "grad_ckpt_mode": "mlp"
+    },
+    "optimizer_and_schedule": {
+      "lr": 0.0009,
+      "muon_lr": 0.0012,
+      "cooldown_schedule": "linear",
+      "cooldown_branch": false,
+      "resume_from": null,
+      "resume_checkpoint_sha256": null
+    },
+    "stage1_median_tok_s": 26073.2,
+    "decay_median_tok_s": 21426.9,
+    "peak_allocated_gib": 6.544,
+    "peak_reserved_gib": 6.564,
+    "total_skipped_steps": 0,
+    "last_train_loss": 3.1477,
+    "last_grad_norm": 0.1595,
+    "last_muon_update_rms": 0.18,
+    "last_muon_weight_rms": 0.043,
+    "delta_vs_v3_lr15x_control": -0.002488,
+    "delta_vs_v2_control": -0.063993,
+    "best_val": {
+      "step": 1832,
+      "tokens": 300154880,
+      "ce": 3.443005,
+      "ppl": 31.2808
+    },
+    "last_val": {
+      "step": 1832,
+      "tokens": 300154880,
+      "ce": 3.443005,
+      "ppl": 31.2808
+    },
+    "validation_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "ce": 5.990143,
+        "ppl": 399.4717
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "ce": 5.093405,
+        "ppl": 162.9437
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "ce": 4.493748,
+        "ppl": 89.4561
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "ce": 4.16723,
+        "ppl": 64.5364
+      },
+      {
+        "step": 625,
+        "tokens": 102400000,
+        "ce": 4.017919,
+        "ppl": 55.5853
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "ce": 3.92257,
+        "ppl": 50.5302
+      },
+      {
+        "step": 875,
+        "tokens": 143360000,
+        "ce": 3.837572,
+        "ppl": 46.4126
+      },
+      {
+        "step": 1000,
+        "tokens": 163840000,
+        "ce": 3.797534,
+        "ppl": 44.5911
+      },
+      {
+        "step": 1125,
+        "tokens": 184320000,
+        "ce": 3.699066,
+        "ppl": 40.4095
+      },
+      {
+        "step": 1250,
+        "tokens": 204800000,
+        "ce": 3.66367,
+        "ppl": 39.0042
+      },
+      {
+        "step": 1375,
+        "tokens": 225280000,
+        "ce": 3.600497,
+        "ppl": 36.6164
+      },
+      {
+        "step": 1500,
+        "tokens": 245760000,
+        "ce": 3.542947,
+        "ppl": 34.5687
+      },
+      {
+        "step": 1625,
+        "tokens": 266240000,
+        "ce": 3.49771,
+        "ppl": 33.0397
+      },
+      {
+        "step": 1750,
+        "tokens": 286720000,
+        "ce": 3.455885,
+        "ppl": 31.6863
+      },
+      {
+        "step": 1832,
+        "tokens": 300154880,
+        "ce": 3.443005,
+        "ppl": 31.2808
+      }
+    ],
+    "evaluate_loss_json": {
+      "checkpoint": "runs/pilot_300m_v3_lr15x_g1_2A/final_l3_mix.pt",
+      "checkpoint_sha256": "8f2844c01ce63c034953c33b41681b15207cff2773141e0ce2bd0434e5a18f64",
+      "step": 1832,
+      "training_tokens": 300154880,
+      "loss": 3.443005383014679,
+      "perplexity": 31.280827909275374,
+      "full_vocabulary": true,
+      "sequences": 128,
+      "sequence_length": 2048,
+      "validation_tokens": 262144,
+      "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+      "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+      "batch_size": 4,
+      "device": "cuda",
+      "dtype": "torch.float16",
+      "torch_version": "2.8.0+cu128",
+      "attention_backend": "sdpa",
+      "loss_backend": "liger"
+    }
+  }
+}

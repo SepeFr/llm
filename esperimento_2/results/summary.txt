@@ -1,0 +1,15 @@
+Run | Status | Final Val CE | Delta vs v3_ctrl | PPL | Skips
+--- | --- | ---: | ---: | ---: | ---:
+pilot_300m_v2_control | complete | 3.506998 | +0.0615 | 33.35 | 0
+pilot_300m_v2_g1_2B_isoparam | complete | 3.516203 | +0.0707 | 33.66 | 0
+pilot_300m_v2_g1_2A_fullmlp | failed (exit 2) | 3.507568 | +0.0621 | 33.37 | 0
+pilot_300m_v3_lr15x_control | complete | 3.445494 | +0.0000 | 31.36 | 0
+pilot_300m_v3_lr15x_g1_2A | complete | 3.443005 | -0.0025 | 31.28 | 0
+pilot_300m_v4_cooldown_sqrt | complete | 3.451458 | +0.0060 | 31.55 | 0
+pilot_300m_v4_cooldown_cosine | complete | 3.453430 | +0.0079 | 31.61 | 0
+pilot_300m_v4_lr20x_sym | complete | 3.421972 | -0.0235 | 30.63 | 0
+pilot_300m_v4_lr_asym_muon18 | complete | 3.428127 | -0.0174 | 30.82 | 0
+pilot_300m_v4_value_residual | complete | 3.442257 | -0.0032 | 31.26 | 0
+pilot_300m_v4_x0_residual | complete | 3.432672 | -0.0128 | 30.96 | 0
+pilot_300m_v4_dff3648 | complete | 3.432016 | -0.0135 | 30.94 | 0
+pilot_300m_v4_dff3696 | complete | 3.431357 | -0.0141 | 30.92 | 0

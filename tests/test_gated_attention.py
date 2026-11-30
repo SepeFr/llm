@@ -353,6 +353,8 @@ class TestGatedAttention(unittest.TestCase):
             devices.append((torch.device("cuda"), torch.float16, True))
         for dev, dt, compile_ns in devices:
             with self.subTest(device=str(dev)):
+                if compile_ns:
+                    torch._dynamo.reset()
                 torch.manual_seed(11)
                 cfg = _mini_cfg(max_seq_len=64, use_attention_sink=False, attn_gate="elementwise")
                 model = MiniPLE(cfg).to(dev)
