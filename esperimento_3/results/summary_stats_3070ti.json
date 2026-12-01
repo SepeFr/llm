@@ -1,0 +1,437 @@
+{
+  "pilot_300m_v5_combined": {
+    "status": "complete",
+    "hardware": "NVIDIA GeForce RTX 3070 Ti (8 GB, sm_86, BF16, FlashAttention-2, Liger)",
+    "steps": 1832,
+    "training_tokens": 300154880,
+    "gpu_hours": 2.5075,
+    "stage1_mean_tok_s": 34990.6,
+    "decay_mean_tok_s": 30599.8,
+    "peak_allocated_gib": 5.27,
+    "peak_reserved_gib": 5.305,
+    "final_grad_norm": 0.1416,
+    "skipped_steps": 0,
+    "final_val_ce": 3.390536844730377,
+    "final_perplexity": 29.68188255617922,
+    "checkpoint_sha256": "c302233a9a8528aa0663e6358e75efa77a6d3313b16ff69c55875bc64798d462",
+    "validation_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "loss": 5.705702468752861,
+        "perplexity": 300.57655153965874
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "loss": 4.775502040982246,
+        "perplexity": 118.56982659295633
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "loss": 4.241302289068699,
+        "perplexity": 69.49829980740411
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "loss": 4.0261522978544235,
+        "perplexity": 56.04485195067914
+      },
+      {
+        "step": 625,
+        "tokens": 102400000,
+        "loss": 3.9234158992767334,
+        "perplexity": 50.572902001491144
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "loss": 3.858257368206978,
+        "perplexity": 47.38270876721758
+      },
+      {
+        "step": 875,
+        "tokens": 143360000,
+        "loss": 3.7798210754990578,
+        "perplexity": 43.808202673494215
+      },
+      {
+        "step": 1000,
+        "tokens": 163840000,
+        "loss": 3.743907980620861,
+        "perplexity": 42.26283018074181
+      },
+      {
+        "step": 1125,
+        "tokens": 184320000,
+        "loss": 3.6641459316015244,
+        "perplexity": 39.02279379179547
+      },
+      {
+        "step": 1250,
+        "tokens": 204800000,
+        "loss": 3.6273539811372757,
+        "perplexity": 37.613159698234846
+      },
+      {
+        "step": 1375,
+        "tokens": 225280000,
+        "loss": 3.559498682618141,
+        "perplexity": 35.14557364102959
+      },
+      {
+        "step": 1500,
+        "tokens": 245760000,
+        "loss": 3.498927131295204,
+        "perplexity": 33.079942478551736
+      },
+      {
+        "step": 1625,
+        "tokens": 266240000,
+        "loss": 3.451326936483383,
+        "perplexity": 31.542219073135875
+      },
+      {
+        "step": 1750,
+        "tokens": 286720000,
+        "loss": 3.4052422642707825,
+        "perplexity": 30.1215922256166
+      },
+      {
+        "step": 1832,
+        "tokens": 300154880,
+        "loss": 3.390536844730377,
+        "perplexity": 29.68188255617922
+      }
+    ]
+  },
+  "pilot_300m_v6_ngram_replace": {
+    "status": "complete",
+    "hardware": "NVIDIA GeForce RTX 3070 Ti (8 GB, sm_86, BF16, FlashAttention-2, Liger)",
+    "steps": 1832,
+    "training_tokens": 300154880,
+    "gpu_hours": 2.4877,
+    "stage1_mean_tok_s": 35179.3,
+    "decay_mean_tok_s": 30915.1,
+    "peak_allocated_gib": 5.27,
+    "peak_reserved_gib": 5.305,
+    "final_grad_norm": 0.147,
+    "skipped_steps": 0,
+    "final_val_ce": 3.3894020095467567,
+    "final_perplexity": 29.648217617229918,
+    "checkpoint_sha256": "e72c12226e3bedf8d4afbb983728e65db309827ed5f94f9563e741dde99ed34e",
+    "validation_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "loss": 5.670626118779182,
+        "perplexity": 290.21618732255007
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "loss": 4.789181500673294,
+        "perplexity": 120.2029423603891
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "loss": 4.2373746410012245,
+        "perplexity": 69.22587029830784
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "loss": 4.0333209708333015,
+        "perplexity": 56.448062682658566
+      },
+      {
+        "step": 625,
+        "tokens": 102400000,
+        "loss": 3.93217084556818,
+        "perplexity": 51.017608894269934
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "loss": 3.8626911342144012,
+        "perplexity": 47.59325903106943
+      },
+      {
+        "step": 875,
+        "tokens": 143360000,
+        "loss": 3.785747565329075,
+        "perplexity": 44.06860240712256
+      },
+      {
+        "step": 1000,
+        "tokens": 163840000,
+        "loss": 3.7467858865857124,
+        "perplexity": 42.3846338174485
+      },
+      {
+        "step": 1125,
+        "tokens": 184320000,
+        "loss": 3.6579412668943405,
+        "perplexity": 38.781420036354625
+      },
+      {
+        "step": 1250,
+        "tokens": 204800000,
+        "loss": 3.625265523791313,
+        "perplexity": 37.53468818928
+      },
+      {
+        "step": 1375,
+        "tokens": 225280000,
+        "loss": 3.5586860850453377,
+        "perplexity": 35.11702603362322
+      },
+      {
+        "step": 1500,
+        "tokens": 245760000,
+        "loss": 3.498703457415104,
+        "perplexity": 33.07254418689721
+      },
+      {
+        "step": 1625,
+        "tokens": 266240000,
+        "loss": 3.4492699429392815,
+        "perplexity": 31.477403617476764
+      },
+      {
+        "step": 1750,
+        "tokens": 286720000,
+        "loss": 3.4046525806188583,
+        "perplexity": 30.103835251124558
+      },
+      {
+        "step": 1832,
+        "tokens": 300154880,
+        "loss": 3.3894020095467567,
+        "perplexity": 29.648217617229918
+      }
+    ]
+  },
+  "pilot_300m_v6_ngram_hybrid": {
+    "status": "complete",
+    "hardware": "NVIDIA GeForce RTX 3070 Ti (8 GB, sm_86, BF16, FlashAttention-2, Liger)",
+    "steps": 1832,
+    "training_tokens": 300154880,
+    "gpu_hours": 2.466,
+    "stage1_mean_tok_s": 35437.9,
+    "decay_mean_tok_s": 31136.5,
+    "peak_allocated_gib": 5.27,
+    "peak_reserved_gib": 5.305,
+    "final_grad_norm": 0.1445,
+    "skipped_steps": 0,
+    "final_val_ce": 3.391044594347477,
+    "final_perplexity": 29.696957347467805,
+    "checkpoint_sha256": "1b124f691960268cbd84cc93a37527a5b5dcee4e4d2dad01bfb54bea6e840c1a",
+    "validation_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "loss": 5.69097675383091,
+        "perplexity": 296.18277706231856
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "loss": 4.766191273927689,
+        "perplexity": 117.47097407607335
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "loss": 4.241705201566219,
+        "perplexity": 69.52630718283484
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "loss": 4.027514696121216,
+        "perplexity": 56.12125939670689
+      },
+      {
+        "step": 625,
+        "tokens": 102400000,
+        "loss": 3.9225588217377663,
+        "perplexity": 50.529575672769106
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "loss": 3.8614524006843567,
+        "perplexity": 47.53434016522494
+      },
+      {
+        "step": 875,
+        "tokens": 143360000,
+        "loss": 3.785734310746193,
+        "perplexity": 44.068018300050525
+      },
+      {
+        "step": 1000,
+        "tokens": 163840000,
+        "loss": 3.753299191594124,
+        "perplexity": 42.6615988649436
+      },
+      {
+        "step": 1125,
+        "tokens": 184320000,
+        "loss": 3.6597887501120567,
+        "perplexity": 38.85313428406767
+      },
+      {
+        "step": 1250,
+        "tokens": 204800000,
+        "loss": 3.6193838119506836,
+        "perplexity": 37.31456794582333
+      },
+      {
+        "step": 1375,
+        "tokens": 225280000,
+        "loss": 3.5582897141575813,
+        "perplexity": 35.10310942509035
+      },
+      {
+        "step": 1500,
+        "tokens": 245760000,
+        "loss": 3.4983565658330917,
+        "perplexity": 33.06107358936494
+      },
+      {
+        "step": 1625,
+        "tokens": 266240000,
+        "loss": 3.450793467462063,
+        "perplexity": 31.525396763886036
+      },
+      {
+        "step": 1750,
+        "tokens": 286720000,
+        "loss": 3.4057755321264267,
+        "perplexity": 30.137659386180715
+      },
+      {
+        "step": 1832,
+        "tokens": 300154880,
+        "loss": 3.391044594347477,
+        "perplexity": 29.696957347467805
+      }
+    ]
+  },
+  "pilot_300m_v6_soft_mtp": {
+    "status": "complete",
+    "hardware": "NVIDIA GeForce RTX 3070 Ti (8 GB, sm_86, BF16, FlashAttention-2, Liger)",
+    "steps": 1832,
+    "training_tokens": 300154880,
+    "gpu_hours": 2.7582,
+    "stage1_mean_tok_s": 32874.2,
+    "decay_mean_tok_s": 25935.5,
+    "peak_allocated_gib": 5.026,
+    "peak_reserved_gib": 5.051,
+    "final_grad_norm": 0.1672,
+    "final_ntp_loss": 3.0931,
+    "final_mtp_loss": 4.7565,
+    "auxiliary_prediction_events_logged": 299680800,
+    "skipped_steps": 0,
+    "final_val_ce": 3.3907475769519806,
+    "final_perplexity": 29.6881381443355,
+    "checkpoint_sha256": "65e9f01c260d7a2417c9ccbeadca3db9377787fc7ee78a098f0220336ce551da",
+    "validation_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "loss": 5.664003878831863,
+        "perplexity": 288.3006556490038
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "loss": 4.7008708864450455,
+        "perplexity": 110.04296566073211
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "loss": 4.213441751897335,
+        "perplexity": 67.58876370808972
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "loss": 4.01345419883728,
+        "perplexity": 55.337688190929065
+      },
+      {
+        "step": 625,
+        "tokens": 102400000,
+        "loss": 3.912372477352619,
+        "perplexity": 50.017476649845015
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "loss": 3.852368287742138,
+        "perplexity": 47.104488218331376
+      },
+      {
+        "step": 875,
+        "tokens": 143360000,
+        "loss": 3.76857940107584,
+        "perplexity": 43.31848291437806
+      },
+      {
+        "step": 1000,
+        "tokens": 163840000,
+        "loss": 3.736684449017048,
+        "perplexity": 41.95864326585119
+      },
+      {
+        "step": 1125,
+        "tokens": 184320000,
+        "loss": 3.6551163718104362,
+        "perplexity": 38.672021186434286
+      },
+      {
+        "step": 1250,
+        "tokens": 204800000,
+        "loss": 3.622390404343605,
+        "perplexity": 37.426926465449945
+      },
+      {
+        "step": 1375,
+        "tokens": 225280000,
+        "loss": 3.556193672120571,
+        "perplexity": 35.02960888912188
+      },
+      {
+        "step": 1500,
+        "tokens": 245760000,
+        "loss": 3.494706653058529,
+        "perplexity": 32.94062350440053
+      },
+      {
+        "step": 1625,
+        "tokens": 266240000,
+        "loss": 3.449969492852688,
+        "perplexity": 31.499431336297718
+      },
+      {
+        "step": 1750,
+        "tokens": 286720000,
+        "loss": 3.405528984963894,
+        "perplexity": 30.130229947664798
+      },
+      {
+        "step": 1832,
+        "tokens": 300154880,
+        "loss": 3.3907475769519806,
+        "perplexity": 29.6881381443355
+      }
+    ]
+  }
+}

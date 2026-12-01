@@ -1,0 +1,5 @@
+Run | Status | Final Val CE | Delta vs v5_combined | PPL | Peak VRAM (GiB) | Skips
+--- | --- | ---: | ---: | ---: | ---: | ---:
+pilot_300m_v5_combined | complete | 3.390537 | +0.0000 | 29.68 | 5.30 | 0
+pilot_300m_v6_ngram_replace | complete | 3.389402 | -0.0011 | 29.65 | 5.30 | 0
+pilot_300m_v6_ngram_hybrid | complete | 3.391045 | +0.0005 | 29.70 | 5.30 | 0

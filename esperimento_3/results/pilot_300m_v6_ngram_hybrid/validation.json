@@ -1,0 +1,20 @@
+{
+  "checkpoint": "runs/pilot_300m_v6_ngram_hybrid/final_l3_mix.pt",
+  "checkpoint_sha256": "1b124f691960268cbd84cc93a37527a5b5dcee4e4d2dad01bfb54bea6e840c1a",
+  "step": 1832,
+  "training_tokens": 300154880,
+  "loss": 3.391044594347477,
+  "perplexity": 29.696957347467805,
+  "full_vocabulary": true,
+  "sequences": 128,
+  "sequence_length": 2048,
+  "validation_tokens": 262144,
+  "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+  "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+  "batch_size": 4,
+  "device": "cuda",
+  "dtype": "torch.bfloat16",
+  "torch_version": "2.8.0+cu128",
+  "attention_backend": "flash",
+  "loss_backend": "liger"
+}
