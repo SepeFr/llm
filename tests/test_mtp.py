@@ -229,7 +229,7 @@ class MTPFuzzAndGpuTests(unittest.TestCase):
     @unittest.skipUnless(torch.cuda.is_available(), "CUDA required")
     def test_cuda_hard_and_soft_mtp_compile_ckpt_and_descent(self):
         device = torch.device("cuda")
-        dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        dtype = torch.bfloat16 if torch.cuda.get_device_capability(device)[0] >= 8 else torch.float16
         torch.manual_seed(1337)
 
         for mode in ("hard", "soft"):

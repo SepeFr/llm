@@ -1,0 +1,5 @@
+Run | Status | Final Val CE | Delta vs v5_combined | PPL | Skips
+--- | --- | ---: | ---: | ---: | ---:
+pilot_300m_v5_combined | queued | - | - | - | -
+pilot_300m_v6_hard_mtp | complete | 3.389798 | - | 29.66 | 0
+pilot_300m_v6_soft_mtp | queued | - | - | - | -
