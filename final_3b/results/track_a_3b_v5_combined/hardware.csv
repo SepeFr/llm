@@ -1,0 +1,2 @@
+name, uuid, driver_version, memory.total [MiB], power.limit [W]
+NVIDIA GeForce RTX 3090, GPU-43c2cee9-1225-58ca-3a32-e08c58b64072, 610.57.04, 24576 MiB, 300.00 W

@@ -1,0 +1,75 @@
+[2026-12-03T17:07:42+00:00] Waiting for tmux session prep3b to finish...
+[2026-12-03T17:18:28+00:00] prep3b session finished.
+[2026-12-03T17:18:28+00:00] Verifying canonical 3B SHA256 hashes (6/6)...
+decay_l2.bin: OK
+decay_l3_qa.bin: OK
+decay_l3_style.bin: OK
+stage1_l2.bin: OK
+tokenizer.json: OK
+val_l2.bin: OK
+[2026-12-03T17:18:31+00:00] Running --validate-data-only...
+Prepared data and frozen validation/tokenizer verified: data/ultrafineweb_3b
+[2026-12-03T17:18:33+00:00] Recording hardware & environment info...
+[2026-12-03T17:18:35+00:00] VRAM probe >= 22.0 GiB or OOM with 0 ckpt; enabling --grad-ckpt-mode mlp --grad-ckpt-layers 2.
+[2026-12-03T17:18:35+00:00] Starting Track A 3B Candidate: v5_combined (2,999,910,400 tokens, seed 1337)...
+[2026-12-04T05:20:54+00:00] Training finished! Computing final checkpoint SHA256...
+[2026-12-04T05:20:55+00:00] Running frozen full-vocab validation (batch-size 20, bf16)...
+[2026-12-04T05:21:03+00:00] Installing lm_eval into .venv (after training & data prep are complete)...
+Resolved 68 packages in 1.08s
+   Building rouge-score==0.1.2
+   Building word2number==1.1
+   Building sqlitedict==2.1.0
+   Updating https://github.com/EleutherAI/lm-evaluation-harness.git (d6de81643928d653435c431bae19945d41d32520)
+Downloading lxml (5.0MiB)
+Downloading scikit-learn (8.7MiB)
+Downloading nltk (1.6MiB)
+Downloading scipy (33.7MiB)
+ Downloaded nltk
+      Built sqlitedict==2.1.0
+      Built word2number==1.1
+      Built rouge-score==0.1.2
+ Downloaded lxml
+ Downloaded scikit-learn
+ Downloaded scipy
+    Updated https://github.com/EleutherAI/lm-evaluation-harness.git (d6de81643928d653435c431bae19945d41d32520)
+   Building lm-eval @ git+https://github.com/EleutherAI/lm-evaluation-harness.git@d6de81643928d653435c431bae19945d41d32520
+      Built lm-eval @ git+https://github.com/EleutherAI/lm-evaluation-harness.git@d6de81643928d653435c431bae19945d41d32520
+Prepared 32 packages in 14.67s
+Uninstalled 1 package in 10ms
+Installed 32 packages in 2.41s
+ + absl-py==2.5.1
+ + chardet==6.0.0.post1
+ + cloudpickle==3.1.3
+ + colorama==0.4.6
+ + dataproperty==1.1.1
+ + defusedxml==0.7.1
+ + evaluate==0.4.6
+ + joblib==1.6.0
+ + lm-eval==0.4.14.dev0 (from git+https://github.com/EleutherAI/lm-evaluation-harness.git@d6de81643928d653435c431bae19945d41d32520)
+ + lxml==6.2.1
+ + mbstrdecoder==1.1.5
+ + more-itertools==11.2.1
+ + narwhals==2.30.0
+ + nltk==3.10.4
+ + pathvalidate==3.3.1
+ + portalocker==4.4.2
+ + pytablewriter==1.2.1
+ - python-dateutil==4.0.0
+ + python-dateutil==2.9.0.post0
+ + pytz==2026.6
+ + regex==2026.12.2
+ + rouge-score==0.1.2
+ + sacrebleu==2.6.0
+ + scikit-learn==1.9.1
+ + scipy==1.18.1
+ + six==1.17.0
+ + sqlitedict==2.1.0
+ + tabledata==1.3.5
+ + tabulate==0.10.0
+ + tcolorpy==0.1.7
+ + threadpoolctl==3.8.0
+ + typepy==1.3.5
+ + word2number==1.1
+[2026-12-04T05:21:23+00:00] Running 4 zero-shot benchmarks (HellaSwag, PIQA, ARC-Easy, ARC-Challenge, no --limit)...
+[2026-12-04T05:23:41+00:00] Generating loss plots...
+[2026-12-04T05:23:42+00:00] ALL DONE! Ready to rsync runs/track_a_3b_v5_combined back to local PC.
