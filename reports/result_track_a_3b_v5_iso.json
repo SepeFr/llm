@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "status": "verified_track_a_3b_iso_ablation",
+  "track": "A",
+  "run_name": "track_a_3b_v5_iso",
+  "hypothesis": "Isolating the optimization and residual components of v5_combined — 2.0x symmetric peak LR (AdamW 1.2e-3 / Muon 1.6e-3) with linear WSD cooldown and per-layer x0 input residual (--x0-residual, +36 scalar params) — at stock MLP width (d_ff=3072, 146,496,052 total params, +0.000025% vs baseline) beats the 3.0082439556717873 baseline at full 2,999,910,400 tokens and decomposes the -0.0520455-nat total gain of v5_combined into iso-parameter vs capacity (d_ff=3696) contributions.",
+  "code_revision_or_patch": "1ac6684",
+  "command": "OMP_NUM_THREADS=4 TORCHINDUCTOR_COMPILE_THREADS=4 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True .venv/bin/python -u train.py --data-dir data/ultrafineweb_3b --out-dir runs/track_a_3b_v5_iso --stage1-tokens 2100000000 --decay-tokens 900000000 --mix-start-tokens 1500000000 --warmup-tokens 10000000 --micro-batch 20 --grad-accum 4 --seq-len 2048 --lr 1.2e-3 --muon-lr 1.6e-3 --cooldown-schedule linear --x0-residual --d-ff 3072 --grad-checkpointing --grad-ckpt-mode mlp --grad-ckpt-layers 2 --attn flash --loss-backend liger --dtype bf16 --sampled-softmax pr360 --full-softmax-at-decay --compile --compile-mode max-autotune-no-cudagraphs --log-interval 10 --eval-interval 250 --eval-sequences 128 --save-interval 1000 --seed 1337",
+  "seed": 1337,
+  "starting_condition": "random_initialization_from_scratch",
+  "base_checkpoint_sha256": null,
+  "inherited_training_tokens": 0,
+  "parameters": {
+    "unique_total_during_training": 146496052,
+    "trainable": 146496052,
+    "active_per_token": 146496052,
+    "auxiliary": 0,
+    "deployed": 146496052
+  },
+  "data": {
+    "manifest": "baselines/3b/data.sha256 (6/6 canonical hashes verified OK)",
+    "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+    "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+    "sources_and_revisions": [
+      "Ultra-FineWeb L2 @ 02c85641e3d19a854be2e09139c25adaa9518063",
+      "Ultra-FineWeb L3 @ bc3b1ba986fcaef6871b9790a413b16267c2de0f"
+    ],
+    "mixture_by_token_count": {
+      "stage1_l2.bin": 1499955200,
+      "decay_l2.bin": 899973120,
+      "decay_l3_qa.bin": 299991040,
+      "decay_l3_style.bin": 299991040
+    },
+    "nonpadding_token_exposures": 2999910400,
+    "replayed_tokens": 0,
+    "auxiliary_prediction_events": 0,
+    "sft_unmasked_response_tokens": null
+  },
+  "training": {
+    "effective_batch_tokens": 163840,
+    "context_length": 2048,
+    "optimizer_and_schedule": "Muon (peak_lr=1.6e-3, momentum=0.95, ns_steps=5, wd=0.1) + AdamW (peak_lr=1.2e-3, beta1=0.9, beta2=0.95, wd=0.0); WSD with 10M warmup (62 steps), 2.1B stable, 900M linear cooldown",
+    "precision": "bfloat16 (FlashAttention-2 + Liger fused CE)",
+    "eval_grid_tokens": 40960000,
+    "all_attempts_gpu_hours": 11.3532
+  },
+  "evaluation": {
+    "final_ce": 2.9786721542477608,
+    "target_ce": 3.0082439556717873,
+    "target_reached": true,
+    "preceding_evaluation": {
+      "step": 17250,
+      "tokens": 2826240000,
+      "loss": 3.0105144511908293,
+      "perplexity": 20.297856625351526
+    },
+    "qualifying_evaluation": {
+      "step": 17500,
+      "tokens": 2867200000,
+      "loss": 3.0007419548928738,
+      "perplexity": 20.10045691032425
+    },
+    "actual_evaluation_token_positions": [
+      40960000,
+      2088960000,
+      2826240000,
+      2867200000,
+      2999910400
+    ],
+    "checkpoint_sha256": "53baec2e780dc923e66818f5f693889972a2dcf6824645ab75df47d179965fc9",
+    "benchmark_outputs": [
+      {
+        "task": "hellaswag",
+        "acc_norm": 0.3388767177853017,
+        "acc_norm_stderr": 0.004723605376937455,
+        "acc": 0.30302728540131446,
+        "acc_stderr": 0.004586276903267545
+      },
+      {
+        "task": "piqa",
+        "acc": 0.6420021762785637,
+        "acc_stderr": 0.0111854604166172,
+        "acc_norm": 0.6300326441784548,
+        "acc_norm_stderr": 0.011264415223415222
+      },
+      {
+        "task": "arc_easy",
+        "acc": 0.5467171717171717,
+        "acc_stderr": 0.010214901516731604,
+        "acc_norm": 0.4730639730639731,
+        "acc_norm_stderr": 0.010244884740620078
+      },
+      {
+        "task": "arc_challenge",
+        "acc_norm": 0.257679180887372,
+        "acc_norm_stderr": 0.012780770562768334,
+        "acc": 0.2235494880546075,
+        "acc_stderr": 0.012174896631202666
+      }
+    ],
+    "task_specific_outputs": [
+      "final_3b/results/track_a_3b_v5_iso/validation.json",
+      "final_3b/results/track_a_3b_v5_iso/evaluation.json",
+      "final_3b/results/track_a_3b_v5_iso/metrics.jsonl"
+    ],
+    "test_set_status": "development_val_l2_frozen_and_public_zero_shot_benchmarks"
+  },
+  "timing": {
+    "definition": "trainer_start_to_complete_single_uninterrupted_run_on_1x_rtx_3090",
+    "process_to_target_seconds": 38929.55,
+    "training_start_to_target_seconds": 40871.66,
+    "compile_cache_policy": "cold_cache_max_autotune_no_cudagraphs",
+    "segments_and_interruptions": [],
+    "preprocessing_seconds": 0,
+    "peak_allocated_gib": 18.755,
+    "peak_reserved_gib": 18.783
+  },
+  "environment": {
+    "gpu_model_and_uuid": "NVIDIA GeForce RTX 3090 (GPU-583b38f4-f23e-38c8-53d6-35d237043a5b)",
+    "gpu_power_clock_policy": "300.00 W default",
+    "driver_cuda_pytorch": "Driver 610.57.04 / CUDA 12.8 / torch==2.8.0+cu128 / flash-attn==2.8.3 / liger-kernel==0.8.4",
+    "package_versions_file": "requirements.txt + requirements-eval.txt (lm_eval @ d6de81643928d653435c431bae19945d41d06b76)",
+    "cpu_ram_storage": "1x RTX 3090 24 GB cloud instance, NVMe local storage",
+    "compile_and_thread_settings": "torch.compile(mode=max-autotune-no-cudagraphs), OMP_NUM_THREADS=4, TORCHINDUCTOR_COMPILE_THREADS=4, PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True"
+  },
+  "correctness_checks": [
+    "scripts/check_starter.py: PASS",
+    "scripts/verify_artifacts.py --checkpoints none: PASS",
+    "sha256sum --check baselines/3b/data.sha256: 6/6 OK",
+    "train.py --validate-data-only: PASS",
+    "final_l3_mix.pt SHA256 verified against final_l3_mix.sha256 and validation.json: MATCH"
+  ],
+  "limitations": [
+    "Single seed (1337) at full 3B token budget; 300M isolated ablations in esperimento_2 support each component independently.",
+    "VRAM probe triggered >= 22.0 GiB before launch and enabled 2 layers of MLP gradient checkpointing (--grad-ckpt-mode mlp --grad-ckpt-layers 2), keeping peak VRAM at 18.78 GiB and adding +0.77 h vs supplied baseline (11.35 h vs 10.58 h).",
+    "Jointly tests LR 2.0x + --x0-residual at 3B scale without separating x0_residual alone at 3B (already isolated at 300M as -0.0128 nats in esperimento_2)."
+  ]
+}
