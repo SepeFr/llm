@@ -16,7 +16,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from model import MiniPLE, MiniPLEConfig, TRACK_A_MAX_PARAMS, max_d_ff_under_cap
+from model import MiniPLE, MiniPLEConfig, TRACK_A_MAX_PARAMS, default_attention_pattern, max_d_ff_under_cap
 from muon import MuonAdamW
 from sampled_softmax import CandidateBuilder, pr360_candidate_count, schedule_transitions
 from data_progress import read_progress, wait_for_tokens
@@ -252,6 +252,48 @@ def parse_args():
         help="MLP hidden width (use 2816 for exact iso-param G1-Elementwise)",
     )
     p.add_argument(
+        "--mlp-type",
+        choices=["relu2", "swiglu"],
+        default="relu2",
+        help="MLP block variant: relu2 (stock 2-matrix ReLU^2) or swiglu (3-matrix SiLU-gated)",
+    )
+    p.add_argument(
+        "--ple-dim",
+        type=int,
+        default=64,
+        help="Per-layer token embedding dimension (stock=64; reduce e.g. 32/16 to reallocate params to backbone)",
+    )
+    p.add_argument(
+        "--d-model",
+        type=int,
+        default=640,
+        help="Model hidden dimension (stock=640)",
+    )
+    p.add_argument(
+        "--n-layers",
+        type=int,
+        default=18,
+        help="Number of Transformer layers (stock=18)",
+    )
+    p.add_argument(
+        "--n-heads",
+        type=int,
+        default=8,
+        help="Number of query attention heads (stock=8; n_heads * head_dim must be <= d_model)",
+    )
+    p.add_argument(
+        "--n-kv-heads",
+        type=int,
+        default=2,
+        help="Number of GQA key/value heads (stock=2; must divide --n-heads)",
+    )
+    p.add_argument(
+        "--attention-pattern",
+        type=str,
+        default="",
+        help="Per-layer L/G attention layout (empty = auto default_attention_pattern(n_layers))",
+    )
+    p.add_argument(
         "--attention-sink",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -462,7 +504,7 @@ MAX_CONSECUTIVE_SKIPPED_STEPS = 10
 
 def validate_resume_model_config(cfg: MiniPLEConfig, args) -> None:
     """Reject resuming a checkpoint whose architecture differs from CLI flags."""
-    checks = (
+    checks = [
         ("d_ff", args.d_ff),
         ("use_attention_sink", args.attention_sink),
         ("attn_gate", args.attn_gate),
@@ -473,7 +515,21 @@ def validate_resume_model_config(cfg: MiniPLEConfig, args) -> None:
         ("ngram_buckets", getattr(args, "ngram_buckets", 32_768)),
         ("mtp_mode", getattr(args, "mtp_mode", "none")),
         ("mtp_hidden_dim", getattr(args, "mtp_hidden_dim", 1280)),
-    )
+    ]
+    for cfg_field, arg_name in (
+        ("n_layers", "n_layers"),
+        ("d_model", "d_model"),
+        ("n_heads", "n_heads"),
+        ("n_kv_heads", "n_kv_heads"),
+        ("ple_dim", "ple_dim"),
+        ("mlp_type", "mlp_type"),
+    ):
+        if hasattr(args, arg_name):
+            checks.append((cfg_field, getattr(args, arg_name)))
+    if hasattr(args, "attention_pattern"):
+        expected_n_layers = getattr(args, "n_layers", cfg.n_layers)
+        expected_pattern = args.attention_pattern or default_attention_pattern(expected_n_layers)
+        checks.append(("attention_pattern", expected_pattern))
     for field, expected in checks:
         actual = getattr(cfg, field)
         if actual != expected:
@@ -783,10 +839,18 @@ def main():
             raise ValueError("Resume vocabulary/context mismatch; keep data and --seq-len unchanged")
         validate_resume_model_config(cfg, args)
     else:
+        attention_pattern = args.attention_pattern or default_attention_pattern(args.n_layers)
         cfg = MiniPLEConfig(
             vocab_size=vocab_size,
             max_seq_len=args.seq_len,
+            n_layers=args.n_layers,
+            d_model=args.d_model,
             d_ff=args.d_ff,
+            n_heads=args.n_heads,
+            n_kv_heads=args.n_kv_heads,
+            attention_pattern=attention_pattern,
+            ple_dim=args.ple_dim,
+            mlp_type=args.mlp_type,
             use_attention_sink=args.attention_sink,
             attn_gate=args.attn_gate,
             attn_gate_bias=args.attn_gate_bias,
@@ -818,9 +882,10 @@ def main():
         f"deployed: {param_counts['deployed']:,} | auxiliary: {param_counts['auxiliary']:,}"
     )
     print(f"position encoding: local=RoPE; global={'NoPE' if cfg.global_nope else 'RoPE'}")
+    print(f"architecture: n_layers={cfg.n_layers}; d_model={cfg.d_model}; ple_dim={cfg.ple_dim}; n_heads={cfg.n_heads}; n_kv_heads={cfg.n_kv_heads}")
     print(f"attention layout: {cfg.attention_pattern}")
     print(f"attention windows: local={cfg.local_window}; global/context={cfg.max_seq_len}")
-    print(f"MLP hidden width (d_ff): {cfg.d_ff}")
+    print(f"MLP: type={cfg.mlp_type}; hidden width (d_ff)={cfg.d_ff}")
     print(
         f"learned attention sinks: {cfg.n_layers * cfg.n_heads if cfg.use_attention_sink else 0} "
         f"({'one logit per head' if cfg.use_attention_sink else 'disabled'})"

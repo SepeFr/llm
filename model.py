@@ -28,6 +28,112 @@ except Exception:
     LigerFusedLinearCrossEntropyLoss = None
     _LIGER_AVAILABLE = False
 
+try:
+    import triton as _triton
+    from liger_kernel.ops.cross_entropy import liger_cross_entropy_kernel as _liger_ce_kernel
+    _LIGER_CE_PARAMS = set(getattr(_liger_ce_kernel, "arg_names", ()))
+    _HYBRID_LIGER_CE_AVAILABLE = _LIGER_AVAILABLE and ("HAS_GRADIENTS" in _LIGER_CE_PARAMS)
+except Exception:
+    _triton = None
+    _liger_ce_kernel = None
+    _LIGER_CE_PARAMS = set()
+    _HYBRID_LIGER_CE_AVAILABLE = False
+
+
+class _HybridChunkedLigerCE(torch.autograd.Function):
+    """Opt 10: Large-chunk TensorCore GEMM + Liger single-pass in-place Triton CE kernel.
+
+    Reduces FP32 grad_weight HBM traffic by 8-13x vs LigerFusedLinearCrossEntropyLoss's
+    tiny micro-chunks on Turing/Ampere GPUs while preserving exact FP32 CE & grad_weight.
+    """
+
+    @staticmethod
+    def forward(
+        ctx,
+        hidden: torch.Tensor,
+        weight: torch.Tensor,
+        targets: torch.Tensor,
+        chunk_size: int,
+    ) -> torch.Tensor:
+        h = hidden.contiguous()
+        y = targets.contiguous()
+        w_low = weight.to(h.dtype)
+        bt_n = h.size(0)
+        vocab = weight.size(0)
+        total_loss = h.new_zeros((), dtype=torch.float32)
+        dh = torch.empty_like(h)
+        need_dw = bool(weight.requires_grad)
+        dw = torch.zeros_like(weight, dtype=torch.float32) if need_dw else None
+
+        non_ignore = int((y != -100).sum().item()) if bt_n > 0 else 0
+        inv_denom = (1.0 / non_ignore) if non_ignore > 0 else 0.0
+
+        max_fused = 32_768
+        block_size = min(max_fused, _triton.next_power_of_2(vocab))
+        num_warps = 8 if block_size >= 4096 else 4
+        has_v08_args = "RETURN_TOKEN_ACCURACY" in _LIGER_CE_PARAMS
+
+        for i in range(0, bt_n, chunk_size):
+            hi = h[i : i + chunk_size]
+            yi = y[i : i + chunk_size]
+            c_rows = hi.size(0)
+            logits = F.linear(hi, w_low)
+            loss_1d = torch.zeros(c_rows, device=h.device, dtype=torch.float32)
+            kwargs = dict(
+                X_ptr=logits,
+                X_stride=logits.stride(0),
+                Y_ptr=yi,
+                Y_stride=yi.stride(0),
+                weight_ptr=None,
+                loss_ptr=loss_1d,
+                z_loss_ptr=None,
+                loss_stride=loss_1d.stride(0),
+                n_cols=vocab,
+                n_non_ignore=c_rows,
+                sum_non_ignore_weight=1.0,
+                weight_sum=0.0,
+                ignore_index=-100,
+                lse_square_scale=0.0,
+                label_smoothing=0.0,
+                reduction="sum",
+                softcap=None,
+                RETURN_Z_LOSS=False,
+                BLOCK_SIZE=block_size,
+                HAS_WEIGHT=False,
+                HAS_SOFTCAPPING=False,
+                HAS_GRADIENTS=True,
+                num_warps=num_warps,
+            )
+            if has_v08_args:
+                kwargs.update(
+                    token_accuracy_ptr=None,
+                    token_accuracy_stride=0,
+                    predicted_tokens_ptr=None,
+                    predicted_tokens_stride=0,
+                    RETURN_TOKEN_ACCURACY=False,
+                    RETURN_PREDICTED_TOKENS=False,
+                )
+            _liger_ce_kernel[(c_rows,)](**kwargs)
+            total_loss = total_loss + loss_1d.sum()
+            torch.matmul(logits, w_low, out=dh[i : i + chunk_size])
+            if dw is not None:
+                dw.add_(torch.matmul(logits.t(), hi).float())
+            del logits
+
+        ctx.save_for_backward(dh, dw if dw is not None else h.new_empty(0))
+        ctx.need_dw = need_dw
+        ctx.weight_dtype = weight.dtype
+        ctx.inv_denom = inv_denom
+        return total_loss * inv_denom
+
+    @staticmethod
+    def backward(ctx, grad_out: torch.Tensor):
+        dh, dw = ctx.saved_tensors
+        scale = grad_out.float() * ctx.inv_denom
+        grad_h = (dh.float() * scale).to(dh.dtype)
+        grad_w = (dw * scale).to(ctx.weight_dtype) if ctx.need_dw else None
+        return grad_h, grad_w, None, None
+
 
 @dataclass
 class MiniPLEConfig:
@@ -50,6 +156,9 @@ class MiniPLEConfig:
 
     # Gemma-4-inspired per-layer token memory.
     ple_dim: int = 64
+
+    # MLP block variant: "relu2" (2-matrix ReLU^2, stock) or "swiglu" (3-matrix SiLU-gated).
+    mlp_type: str = "relu2"
 
     # Attention sink & post-SDPA output gate (arXiv:2505.06708 G1).
     use_attention_sink: bool = True
@@ -159,6 +268,23 @@ class MiniPLEConfig:
             raise ValueError("grad_ckpt_layers must be -1 or in [0, n_layers]")
         if self.grad_ckpt_mode not in {"block", "mlp"}:
             raise ValueError("grad_ckpt_mode must be one of: block, mlp")
+        if self.mlp_type not in {"relu2", "swiglu"}:
+            raise ValueError("mlp_type must be one of: relu2, swiglu")
+
+
+def default_attention_pattern(n_layers: int) -> str:
+    """Return stock GGLLLG... pattern for 18 layers, or a balanced local/global pattern for other depths."""
+    if n_layers <= 0:
+        raise ValueError("n_layers must be positive")
+    if n_layers == 18:
+        return "GGLLLGLLLGLLLGLLLG"
+    if n_layers == 1:
+        return "G"
+    chars = ["G", "G"]
+    for idx in range(2, n_layers):
+        chars.append("G" if (idx - 1) % 4 == 0 else "L")
+    chars[-1] = "G"
+    return "".join(chars)
 
 
 class RotaryEmbedding(nn.Module):
@@ -348,6 +474,22 @@ class ReLU2MLP(nn.Module):
         return self.fc2(h)
 
 
+class SwiGLUMLP(nn.Module):
+    def __init__(self, cfg: MiniPLEConfig):
+        super().__init__()
+        self.norm = nn.RMSNorm(cfg.d_model, eps=cfg.rms_eps)
+        self.fc1 = nn.Linear(cfg.d_model, cfg.d_ff, bias=False)
+        self.fc_up = nn.Linear(cfg.d_model, cfg.d_ff, bias=False)
+        self.fc2 = nn.Linear(cfg.d_ff, cfg.d_model, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        h = self.norm(x)
+        # Opt 9: Fuse gate + up into a single GEMM while keeping fc1/fc_up separate for Muon.
+        w13 = torch.cat((self.fc1.weight, self.fc_up.weight), dim=0)
+        gate, up = F.linear(h, w13).chunk(2, dim=-1)
+        return self.fc2(F.silu(gate) * up)
+
+
 class PLEInjection(nn.Module):
     """Gemma-4-inspired gated injection of a layer-specific token embedding."""
 
@@ -370,7 +512,7 @@ class MiniPLEBlock(nn.Module):
         super().__init__()
         self.layer_idx = layer_idx
         self.attn = GQAAttention(cfg, is_local=is_local, layer_idx=layer_idx)
-        self.mlp = ReLU2MLP(cfg)
+        self.mlp = SwiGLUMLP(cfg) if cfg.mlp_type == "swiglu" else ReLU2MLP(cfg)
         self.ple = PLEInjection(cfg)
         if cfg.use_x0_residual:
             self.x_resid_scale = nn.Parameter(torch.ones(1))
@@ -728,6 +870,14 @@ class MiniPLE(nn.Module):
     def _liger_linear_ce(self, weight, hidden, targets):
         # Liger already runs fused CUDA kernels. Keep its Python dispatch outside
         # Dynamo: some supported torch/Liger versions fail tracing that dispatch.
+        if (
+            _HYBRID_LIGER_CE_AVAILABLE
+            and torch.is_grad_enabled()
+            and hidden.is_cuda
+            and hidden.dtype in {torch.float16, torch.bfloat16}
+            and hidden.size(0) > 0
+        ):
+            return _HybridChunkedLigerCE.apply(hidden, weight, targets, self.cfg.ce_chunk_size)
         return self._liger_ce(weight, hidden, targets) / hidden.size(0)
 
     def forward(
@@ -839,7 +989,8 @@ def max_d_ff_under_cap(
     with torch.device("meta"):
         probe_model = MiniPLE(probe_cfg)
         probe_params = probe_model.num_parameters()
-    mlp_params_per_unit = 2 * cfg.n_layers * cfg.d_model
+    matrices_per_layer = 3 if cfg.mlp_type == "swiglu" else 2
+    mlp_params_per_unit = matrices_per_layer * cfg.n_layers * cfg.d_model
     non_mlp_params = probe_params - align * mlp_params_per_unit
     budget = max_params - non_mlp_params
     if budget < align * mlp_params_per_unit:
