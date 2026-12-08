@@ -1,0 +1,10 @@
+Run | Status | Final Val CE | Delta vs v5_combined (3.3905) | PPL | Skips
+--- | --- | ---: | ---: | ---: | ---:
+pilot_300m_v7_ple32_dff4560 | complete | 3.388007 | -0.0025 | 29.61 | 0
+pilot_300m_v7_full_softmax | complete | 3.392631 | +0.0021 | 29.74 | 0
+pilot_300m_v7_lr25x | complete | 3.378852 | -0.0117 | 29.34 | 0
+pilot_300m_v7_ple32_l22_dff3456 | complete | 3.376517 | -0.0140 | 29.27 | 0
+pilot_300m_v7_ple32_dm768_dff3152 | complete | 3.361672 | -0.0289 | 28.84 | 0
+pilot_300m_v7_decay45pct | complete | 3.393755 | +0.0032 | 29.78 | 0
+pilot_300m_v7_swiglu_iso | complete | 3.391701 | +0.0012 | 29.72 | 0
+pilot_300m_v7_wd005 | complete | 3.392681 | +0.0021 | 29.75 | 0

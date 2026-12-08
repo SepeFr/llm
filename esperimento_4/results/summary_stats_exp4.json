@@ -1,0 +1,1284 @@
+{
+  "experiment": "Experiment 4 \u2014 Breakthrough Screening above v5_combined (300M, Track A)",
+  "control_v5_combined": {
+    "name": "pilot_300m_v5_combined",
+    "final_val_ce": 3.390536844730377,
+    "final_val_ppl": 29.68188255617922,
+    "checkpoint_sha256": "c302233a9a8528aa0663e6358e75efa77a6d3313b16ff69c55875bc64798d462",
+    "training_tokens": 300154880,
+    "total_steps": 1832,
+    "parameters_total": 160873012,
+    "parameters_deployed": 160873012,
+    "parameters_auxiliary": 0,
+    "cap_margin": 272605,
+    "model_config": {
+      "d_model": 640,
+      "n_layers": 18,
+      "n_heads": 8,
+      "n_kv_heads": 2,
+      "d_ff": 3696,
+      "ple_dim": 64,
+      "mlp_type": "relu2",
+      "x0_residual": null
+    },
+    "schedule": {
+      "stage1_tokens": 210042880,
+      "decay_tokens": 90112000,
+      "mix_start_tokens": 150077440
+    },
+    "pre_cooldown_tokens": 204800000,
+    "pre_cooldown_val_ce": 3.6273539811372757,
+    "cooldown_drop_nats": 0.2368171364068985,
+    "skipped_steps": 0,
+    "grad_norm": {
+      "p10": 0.16126219928264618,
+      "median": 0.23102176934480667,
+      "p90": 0.3108919769525529,
+      "max": 1.3847994804382324
+    },
+    "throughput_tok_s": {
+      "overall_median": 35062.87281909921,
+      "stage1_median": 35443.98037058425,
+      "decay_median": 30801.511308975936
+    },
+    "vram_gib": {
+      "max_allocated": 5.2695112228393555,
+      "max_reserved": 5.3046875
+    },
+    "active_gpu_hours": 2.503,
+    "val_curve": [
+      {
+        "step": 125,
+        "tokens": 20480000,
+        "loss": 5.705702468752861
+      },
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "loss": 4.775502040982246
+      },
+      {
+        "step": 375,
+        "tokens": 61440000,
+        "loss": 4.241302289068699
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "loss": 4.0261522978544235
+      },
+      {
+        "step": 625,
+        "tokens": 102400000,
+        "loss": 3.9234158992767334
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "loss": 3.858257368206978
+      },
+      {
+        "step": 875,
+        "tokens": 143360000,
+        "loss": 3.7798210754990578
+      },
+      {
+        "step": 1000,
+        "tokens": 163840000,
+        "loss": 3.743907980620861
+      },
+      {
+        "step": 1125,
+        "tokens": 184320000,
+        "loss": 3.6641459316015244
+      },
+      {
+        "step": 1250,
+        "tokens": 204800000,
+        "loss": 3.6273539811372757
+      },
+      {
+        "step": 1375,
+        "tokens": 225280000,
+        "loss": 3.559498682618141
+      },
+      {
+        "step": 1500,
+        "tokens": 245760000,
+        "loss": 3.498927131295204
+      },
+      {
+        "step": 1625,
+        "tokens": 266240000,
+        "loss": 3.451326936483383
+      },
+      {
+        "step": 1750,
+        "tokens": 286720000,
+        "loss": 3.4052422642707825
+      },
+      {
+        "step": 1832,
+        "tokens": 300154880,
+        "loss": 3.390536844730377
+      }
+    ]
+  },
+  "baseline_300m": {
+    "name": "pilot_baseline_300m_rtx3070ti",
+    "final_val_ce": 3.5080287605524063,
+    "final_val_ppl": 33.38239818274326,
+    "checkpoint_sha256": "7537b7c79e7e9184a4ad8f80f0060ee2b9a08182ae28f27bb8b1cac2d1de271e",
+    "training_tokens": 299827200,
+    "total_steps": 1830,
+    "parameters_total": null,
+    "parameters_deployed": null,
+    "parameters_auxiliary": 0,
+    "cap_margin": null,
+    "model_config": {
+      "d_model": 640,
+      "n_layers": 18,
+      "n_heads": 8,
+      "n_kv_heads": 2,
+      "d_ff": 3072,
+      "ple_dim": 64,
+      "mlp_type": "relu2",
+      "x0_residual": null
+    },
+    "schedule": {
+      "stage1_tokens": 209879040,
+      "decay_tokens": 89948160,
+      "mix_start_tokens": 149913600
+    },
+    "pre_cooldown_tokens": 204800000,
+    "pre_cooldown_val_ce": 3.725281000137329,
+    "cooldown_drop_nats": 0.2172522395849228,
+    "skipped_steps": 0,
+    "grad_norm": {
+      "p10": 0.22571579813957215,
+      "median": 0.2922716438770294,
+      "p90": 0.38545277118682864,
+      "max": 1.2881674766540527
+    },
+    "throughput_tok_s": {
+      "overall_median": 43686.5395072462,
+      "stage1_median": 43907.776183015034,
+      "decay_median": 37421.19642026499
+    },
+    "vram_gib": {
+      "max_allocated": 5.407821178436279,
+      "max_reserved": 5.44140625
+    },
+    "active_gpu_hours": 2.022,
+    "val_curve": [
+      {
+        "step": 250,
+        "tokens": 40960000,
+        "loss": 5.432583197951317
+      },
+      {
+        "step": 500,
+        "tokens": 81920000,
+        "loss": 4.407277002930641
+      },
+      {
+        "step": 750,
+        "tokens": 122880000,
+        "loss": 4.042763710021973
+      },
+      {
+        "step": 1000,
+        "tokens": 163840000,
+        "loss": 3.8665203154087067
+      },
+      {
+        "step": 1250,
+        "tokens": 204800000,
+        "loss": 3.725281000137329
+      },
+      {
+        "step": 1500,
+        "tokens": 245760000,
+        "loss": 3.598967120051384
+      },
+      {
+        "step": 1750,
+        "tokens": 286720000,
+        "loss": 3.5198382511734962
+      },
+      {
+        "step": 1830,
+        "tokens": 299827200,
+        "loss": 3.5080287605524063
+      }
+    ]
+  },
+  "promotion_threshold_nats": -0.005,
+  "param_cap_track_a": 161145617,
+  "pilots": [
+    {
+      "name": "pilot_300m_v7_ple32_dm768_dff3152",
+      "final_val_ce": 3.361672230064869,
+      "final_val_ppl": 28.83737330459641,
+      "checkpoint_sha256": "c34847cd5907c186ec68aa8e11356527443582c9c0319fdec617ea0cba82e7cf",
+      "training_tokens": 300154880,
+      "total_steps": 1832,
+      "parameters_total": 160871484,
+      "parameters_deployed": 160871484,
+      "parameters_auxiliary": 0,
+      "cap_margin": 274133,
+      "model_config": {
+        "d_model": 768,
+        "n_layers": 18,
+        "n_heads": 12,
+        "n_kv_heads": 4,
+        "d_ff": 3152,
+        "ple_dim": 32,
+        "mlp_type": "relu2",
+        "x0_residual": null
+      },
+      "schedule": {
+        "stage1_tokens": 210042880,
+        "decay_tokens": 90112000,
+        "mix_start_tokens": 150077440
+      },
+      "pre_cooldown_tokens": 204800000,
+      "pre_cooldown_val_ce": 3.59634493291378,
+      "cooldown_drop_nats": 0.23467270284891129,
+      "skipped_steps": 0,
+      "grad_norm": {
+        "p10": 0.16104918718338013,
+        "median": 0.22363203763961792,
+        "p90": 0.3222708493471146,
+        "max": 1.691055417060852
+      },
+      "throughput_tok_s": {
+        "overall_median": 21686.588475590597,
+        "stage1_median": 21763.562211558197,
+        "decay_median": 19705.421087300267
+      },
+      "vram_gib": {
+        "max_allocated": 7.330834865570068,
+        "max_reserved": 7.3984375
+      },
+      "active_gpu_hours": 4.053,
+      "val_curve": [
+        {
+          "step": 125,
+          "tokens": 20480000,
+          "loss": 5.6097418665885925
+        },
+        {
+          "step": 250,
+          "tokens": 40960000,
+          "loss": 4.619217127561569
+        },
+        {
+          "step": 375,
+          "tokens": 61440000,
+          "loss": 4.157919391989708
+        },
+        {
+          "step": 500,
+          "tokens": 81920000,
+          "loss": 3.987996757030487
+        },
+        {
+          "step": 625,
+          "tokens": 102400000,
+          "loss": 3.8887026458978653
+        },
+        {
+          "step": 750,
+          "tokens": 122880000,
+          "loss": 3.830263316631317
+        },
+        {
+          "step": 875,
+          "tokens": 143360000,
+          "loss": 3.749867260456085
+        },
+        {
+          "step": 1000,
+          "tokens": 163840000,
+          "loss": 3.711393177509308
+        },
+        {
+          "step": 1125,
+          "tokens": 184320000,
+          "loss": 3.6277528256177902
+        },
+        {
+          "step": 1250,
+          "tokens": 204800000,
+          "loss": 3.59634493291378
+        },
+        {
+          "step": 1375,
+          "tokens": 225280000,
+          "loss": 3.5331280678510666
+        },
+        {
+          "step": 1500,
+          "tokens": 245760000,
+          "loss": 3.471595659852028
+        },
+        {
+          "step": 1625,
+          "tokens": 266240000,
+          "loss": 3.421009808778763
+        },
+        {
+          "step": 1750,
+          "tokens": 286720000,
+          "loss": 3.3766328543424606
+        },
+        {
+          "step": 1832,
+          "tokens": 300154880,
+          "loss": 3.3616722375154495
+        }
+      ],
+      "label": "D1D: ple=32, d_model=768, d_ff=3152",
+      "family": "D1 (PLE->Width)",
+      "delta_vs_v5_nats": -0.02886461466550827,
+      "delta_vs_v5_mnats": -28.86461466550827,
+      "delta_vs_baseline_nats": -0.14635653048753738,
+      "delta_pre_cooldown_vs_v5_nats": -0.031009048223495483,
+      "verdict": "PROMOTED"
+    },
+    {
+      "name": "pilot_300m_v7_ple32_l22_dff3456",
+      "final_val_ce": 3.3765168115496635,
+      "final_val_ppl": 29.26864514781631,
+      "checkpoint_sha256": "159336be494c07df1267b896568cbdefe9808f53251749bcd7368d9526bf910f",
+      "training_tokens": 300154880,
+      "total_steps": 1832,
+      "parameters_total": 160782492,
+      "parameters_deployed": 160782492,
+      "parameters_auxiliary": 0,
+      "cap_margin": 363125,
+      "model_config": {
+        "d_model": 640,
+        "n_layers": 22,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "d_ff": 3456,
+        "ple_dim": 32,
+        "mlp_type": "relu2",
+        "x0_residual": null
+      },
+      "schedule": {
+        "stage1_tokens": 210042880,
+        "decay_tokens": 90112000,
+        "mix_start_tokens": 150077440
+      },
+      "pre_cooldown_tokens": 204800000,
+      "pre_cooldown_val_ce": 3.6113277673721313,
+      "cooldown_drop_nats": 0.2348109558224678,
+      "skipped_steps": 0,
+      "grad_norm": {
+        "p10": 0.1583215117454529,
+        "median": 0.22580229490995407,
+        "p90": 0.31259852945804606,
+        "max": 1.5042132139205933
+      },
+      "throughput_tok_s": {
+        "overall_median": 22608.50295183601,
+        "stage1_median": 22709.14416481103,
+        "decay_median": 20453.40632743714
+      },
+      "vram_gib": {
+        "max_allocated": 7.281535625457764,
+        "max_reserved": 7.33984375
+      },
+      "active_gpu_hours": 3.89,
+      "val_curve": [
+        {
+          "step": 125,
+          "tokens": 20480000,
+          "loss": 5.710450887680054
+        },
+        {
+          "step": 250,
+          "tokens": 40960000,
+          "loss": 4.7440007627010345
+        },
+        {
+          "step": 375,
+          "tokens": 61440000,
+          "loss": 4.233133614063263
+        },
+        {
+          "step": 500,
+          "tokens": 81920000,
+          "loss": 4.020096495747566
+        },
+        {
+          "step": 625,
+          "tokens": 102400000,
+          "loss": 3.9146903604269028
+        },
+        {
+          "step": 750,
+          "tokens": 122880000,
+          "loss": 3.8500591218471527
+        },
+        {
+          "step": 875,
+          "tokens": 143360000,
+          "loss": 3.769601747393608
+        },
+        {
+          "step": 1000,
+          "tokens": 163840000,
+          "loss": 3.7361000329256058
+        },
+        {
+          "step": 1125,
+          "tokens": 184320000,
+          "loss": 3.649469092488289
+        },
+        {
+          "step": 1250,
+          "tokens": 204800000,
+          "loss": 3.6113277673721313
+        },
+        {
+          "step": 1375,
+          "tokens": 225280000,
+          "loss": 3.545448213815689
+        },
+        {
+          "step": 1500,
+          "tokens": 245760000,
+          "loss": 3.4871412217617035
+        },
+        {
+          "step": 1625,
+          "tokens": 266240000,
+          "loss": 3.4364776611328125
+        },
+        {
+          "step": 1750,
+          "tokens": 286720000,
+          "loss": 3.39131960272789
+        },
+        {
+          "step": 1832,
+          "tokens": 300154880,
+          "loss": 3.3765168339014053
+        }
+      ],
+      "label": "D1C: ple=32, n_layers=22, d_ff=3456",
+      "family": "D1 (PLE->Depth)",
+      "delta_vs_v5_nats": -0.014020033180713654,
+      "delta_vs_v5_mnats": -14.020033180713654,
+      "delta_vs_baseline_nats": -0.13151194900274277,
+      "delta_pre_cooldown_vs_v5_nats": -0.016026213765144348,
+      "verdict": "PROMOTED"
+    },
+    {
+      "name": "pilot_300m_v7_lr25x",
+      "final_val_ce": 3.3788522630929947,
+      "final_val_ppl": 29.337080532955127,
+      "checkpoint_sha256": "e4112ae73368db11ce62528779dedf6ace18b81df4be7c78ef841a035f65e5d2",
+      "training_tokens": 300154880,
+      "total_steps": 1832,
+      "parameters_total": 160873012,
+      "parameters_deployed": 160873012,
+      "parameters_auxiliary": 0,
+      "cap_margin": 272605,
+      "model_config": {
+        "d_model": 640,
+        "n_layers": 18,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "d_ff": 3696,
+        "ple_dim": 64,
+        "mlp_type": "relu2",
+        "x0_residual": null
+      },
+      "schedule": {
+        "stage1_tokens": 210042880,
+        "decay_tokens": 90112000,
+        "mix_start_tokens": 150077440
+      },
+      "pre_cooldown_tokens": 204800000,
+      "pre_cooldown_val_ce": 3.613433852791786,
+      "cooldown_drop_nats": 0.2345815896987915,
+      "skipped_steps": 0,
+      "grad_norm": {
+        "p10": 0.14443302899599075,
+        "median": 0.2108537033200264,
+        "p90": 0.3124079257249832,
+        "max": 1.3847159147262573
+      },
+      "throughput_tok_s": {
+        "overall_median": 25884.206578595134,
+        "stage1_median": 26264.132455156923,
+        "decay_median": 23990.7654039437
+      },
+      "vram_gib": {
+        "max_allocated": 7.013909816741943,
+        "max_reserved": 7.0859375
+      },
+      "active_gpu_hours": 3.327,
+      "val_curve": [
+        {
+          "step": 125,
+          "tokens": 20480000,
+          "loss": 5.5279592871665955
+        },
+        {
+          "step": 250,
+          "tokens": 40960000,
+          "loss": 4.591862738132477
+        },
+        {
+          "step": 375,
+          "tokens": 61440000,
+          "loss": 4.172972783446312
+        },
+        {
+          "step": 500,
+          "tokens": 81920000,
+          "loss": 3.994262173771858
+        },
+        {
+          "step": 625,
+          "tokens": 102400000,
+          "loss": 3.898008242249489
+        },
+        {
+          "step": 750,
+          "tokens": 122880000,
+          "loss": 3.8463195115327835
+        },
+        {
+          "step": 875,
+          "tokens": 143360000,
+          "loss": 3.766182914376259
+        },
+        {
+          "step": 1000,
+          "tokens": 163840000,
+          "loss": 3.7380770593881607
+        },
+        {
+          "step": 1125,
+          "tokens": 184320000,
+          "loss": 3.6497387439012527
+        },
+        {
+          "step": 1250,
+          "tokens": 204800000,
+          "loss": 3.613433852791786
+        },
+        {
+          "step": 1375,
+          "tokens": 225280000,
+          "loss": 3.5523908138275146
+        },
+        {
+          "step": 1500,
+          "tokens": 245760000,
+          "loss": 3.4919181019067764
+        },
+        {
+          "step": 1625,
+          "tokens": 266240000,
+          "loss": 3.440142661333084
+        },
+        {
+          "step": 1625,
+          "tokens": 266240000,
+          "loss": 3.440158799290657
+        },
+        {
+          "step": 1750,
+          "tokens": 286720000,
+          "loss": 3.394661098718643
+        },
+        {
+          "step": 1832,
+          "tokens": 300154880,
+          "loss": 3.37885220348835
+        }
+      ],
+      "label": "D3A: Peak LR 2.5x (1.5e-3 / 2.0e-3)",
+      "family": "D3 (WSD LR)",
+      "delta_vs_v5_nats": -0.011684581637382507,
+      "delta_vs_v5_mnats": -11.684581637382507,
+      "delta_vs_baseline_nats": -0.12917649745941162,
+      "delta_pre_cooldown_vs_v5_nats": -0.013920128345489502,
+      "verdict": "PROMOTED"
+    },
+    {
+      "name": "pilot_300m_v7_ple32_dff4560",
+      "final_val_ce": 3.3880068883299828,
+      "final_val_ppl": 29.606883599479406,
+      "checkpoint_sha256": "3ccef77baae1c22c7fd5ca7aa7304f8364e24151ad9083d6d2976ac48f1137c4",
+      "training_tokens": 300154880,
+      "total_steps": 1832,
+      "parameters_total": 160798708,
+      "parameters_deployed": 160798708,
+      "parameters_auxiliary": 0,
+      "cap_margin": 346909,
+      "model_config": {
+        "d_model": 640,
+        "n_layers": 18,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "d_ff": 4560,
+        "ple_dim": 32,
+        "mlp_type": "relu2",
+        "x0_residual": null
+      },
+      "schedule": {
+        "stage1_tokens": 210042880,
+        "decay_tokens": 90112000,
+        "mix_start_tokens": 150077440
+      },
+      "pre_cooldown_tokens": 204800000,
+      "pre_cooldown_val_ce": 3.622849091887474,
+      "cooldown_drop_nats": 0.2348422035574913,
+      "skipped_steps": 0,
+      "grad_norm": {
+        "p10": 0.15926868021488189,
+        "median": 0.23386021703481674,
+        "p90": 0.3364192038774491,
+        "max": 1.8059356212615967
+      },
+      "throughput_tok_s": {
+        "overall_median": 22809.886072782574,
+        "stage1_median": 22948.684425200157,
+        "decay_median": 19572.32247417613
+      },
+      "vram_gib": {
+        "max_allocated": 6.941658973693848,
+        "max_reserved": 7.013671875
+      },
+      "active_gpu_hours": 3.897,
+      "val_curve": [
+        {
+          "step": 125,
+          "tokens": 20480000,
+          "loss": 5.703110367059708
+        },
+        {
+          "step": 250,
+          "tokens": 40960000,
+          "loss": 4.733486622571945
+        },
+        {
+          "step": 375,
+          "tokens": 61440000,
+          "loss": 4.2377976179122925
+        },
+        {
+          "step": 500,
+          "tokens": 81920000,
+          "loss": 4.030223190784454
+        },
+        {
+          "step": 625,
+          "tokens": 102400000,
+          "loss": 3.928331643342972
+        },
+        {
+          "step": 750,
+          "tokens": 122880000,
+          "loss": 3.8683644980192184
+        },
+        {
+          "step": 875,
+          "tokens": 143360000,
+          "loss": 3.77435302734375
+        },
+        {
+          "step": 1000,
+          "tokens": 163840000,
+          "loss": 3.7398336976766586
+        },
+        {
+          "step": 1125,
+          "tokens": 184320000,
+          "loss": 3.65637443959713
+        },
+        {
+          "step": 1250,
+          "tokens": 204800000,
+          "loss": 3.622849091887474
+        },
+        {
+          "step": 1375,
+          "tokens": 225280000,
+          "loss": 3.557878389954567
+        },
+        {
+          "step": 1500,
+          "tokens": 245760000,
+          "loss": 3.498860239982605
+        },
+        {
+          "step": 1625,
+          "tokens": 266240000,
+          "loss": 3.4473050236701965
+        },
+        {
+          "step": 1750,
+          "tokens": 286720000,
+          "loss": 3.402776539325714
+        },
+        {
+          "step": 1832,
+          "tokens": 300154880,
+          "loss": 3.388006955385208
+        }
+      ],
+      "label": "D1A: ple=32, d_ff=4560",
+      "family": "D1 (PLE->FFN)",
+      "delta_vs_v5_nats": -0.0025299564003944397,
+      "delta_vs_v5_mnats": -2.5299564003944397,
+      "delta_vs_baseline_nats": -0.12002187222242355,
+      "delta_pre_cooldown_vs_v5_nats": -0.004504889249801636,
+      "verdict": "MARGINAL (BELOW THRESHOLD)"
+    },
+    {
+      "name": "pilot_300m_v7_swiglu_iso",
+      "final_val_ce": 3.3917009234428406,
+      "final_val_ppl": 29.716454722265997,
+      "checkpoint_sha256": "180d1d932c750d9e85c1f4f9c8f0f3bc9c1a732e950b77aa39a17e39c69c7f31",
+      "training_tokens": 300154880,
+      "total_steps": 1832,
+      "parameters_total": 160873012,
+      "parameters_deployed": 160873012,
+      "parameters_auxiliary": 0,
+      "cap_margin": 272605,
+      "model_config": {
+        "d_model": 640,
+        "n_layers": 18,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "d_ff": 2464,
+        "ple_dim": 64,
+        "mlp_type": "swiglu",
+        "x0_residual": null
+      },
+      "schedule": {
+        "stage1_tokens": 210042880,
+        "decay_tokens": 90112000,
+        "mix_start_tokens": 150077440
+      },
+      "pre_cooldown_tokens": 204800000,
+      "pre_cooldown_val_ce": 3.6197029501199722,
+      "cooldown_drop_nats": 0.22800202667713165,
+      "skipped_steps": 0,
+      "grad_norm": {
+        "p10": 0.1562834531068802,
+        "median": 0.2062402218580246,
+        "p90": 0.28168838322162626,
+        "max": 1.3118141889572144
+      },
+      "throughput_tok_s": {
+        "overall_median": 26099.767697971707,
+        "stage1_median": 26125.959482945134,
+        "decay_median": 23832.91373483487
+      },
+      "vram_gib": {
+        "max_allocated": 7.01425313949585,
+        "max_reserved": 7.06640625
+      },
+      "active_gpu_hours": 3.354,
+      "val_curve": [
+        {
+          "step": 125,
+          "tokens": 20480000,
+          "loss": 5.7546045780181885
+        },
+        {
+          "step": 250,
+          "tokens": 40960000,
+          "loss": 4.8124434649944305
+        },
+        {
+          "step": 375,
+          "tokens": 61440000,
+          "loss": 4.252799093723297
+        },
+        {
+          "step": 500,
+          "tokens": 81920000,
+          "loss": 4.028608351945877
+        },
+        {
+          "step": 625,
+          "tokens": 102400000,
+          "loss": 3.9194986671209335
+        },
+        {
+          "step": 750,
+          "tokens": 122880000,
+          "loss": 3.8537347614765167
+        },
+        {
+          "step": 875,
+          "tokens": 143360000,
+          "loss": 3.775046706199646
+        },
+        {
+          "step": 1000,
+          "tokens": 163840000,
+          "loss": 3.7407729029655457
+        },
+        {
+          "step": 1125,
+          "tokens": 184320000,
+          "loss": 3.65232752263546
+        },
+        {
+          "step": 1250,
+          "tokens": 204800000,
+          "loss": 3.6197029501199722
+        },
+        {
+          "step": 1375,
+          "tokens": 225280000,
+          "loss": 3.5562137216329575
+        },
+        {
+          "step": 1500,
+          "tokens": 245760000,
+          "loss": 3.4983143508434296
+        },
+        {
+          "step": 1625,
+          "tokens": 266240000,
+          "loss": 3.4490786641836166
+        },
+        {
+          "step": 1750,
+          "tokens": 286720000,
+          "loss": 3.405640095472336
+        },
+        {
+          "step": 1832,
+          "tokens": 300154880,
+          "loss": 3.391700863838196
+        }
+      ],
+      "label": "D4A: SwiGLU iso-param (d_ff=2464)",
+      "family": "D4 (MLP)",
+      "delta_vs_v5_nats": 0.001164078712463379,
+      "delta_vs_v5_mnats": 1.164078712463379,
+      "delta_vs_baseline_nats": -0.11632783710956573,
+      "delta_pre_cooldown_vs_v5_nats": -0.007651031017303467,
+      "verdict": "FALSIFIED (NEGATIVE)"
+    },
+    {
+      "name": "pilot_300m_v7_full_softmax",
+      "final_val_ce": 3.392631433904171,
+      "final_val_ppl": 29.744119063241964,
+      "checkpoint_sha256": "5048e9ada7f60e6b29ca0192461434297dfa2ea1e82165b8d648a3dac4a701ff",
+      "training_tokens": 300154880,
+      "total_steps": 1832,
+      "parameters_total": 160873012,
+      "parameters_deployed": 160873012,
+      "parameters_auxiliary": 0,
+      "cap_margin": 272605,
+      "model_config": {
+        "d_model": 640,
+        "n_layers": 18,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "d_ff": 3696,
+        "ple_dim": 64,
+        "mlp_type": "relu2",
+        "x0_residual": null
+      },
+      "schedule": {
+        "stage1_tokens": 210042880,
+        "decay_tokens": 90112000,
+        "mix_start_tokens": 150077440
+      },
+      "pre_cooldown_tokens": 204800000,
+      "pre_cooldown_val_ce": 3.595882624387741,
+      "cooldown_drop_nats": 0.2032511904835701,
+      "skipped_steps": 0,
+      "grad_norm": {
+        "p10": 0.16343489289283752,
+        "median": 0.2508216053247452,
+        "p90": 0.3242624908685684,
+        "max": 1.389233112335205
+      },
+      "throughput_tok_s": {
+        "overall_median": 21009.475193790026,
+        "stage1_median": 21008.392513127765,
+        "decay_median": 21011.52131903214
+      },
+      "vram_gib": {
+        "max_allocated": 6.583260536193848,
+        "max_reserved": 6.630859375
+      },
+      "active_gpu_hours": 4.013,
+      "val_curve": [
+        {
+          "step": 125,
+          "tokens": 20480000,
+          "loss": 5.595792889595032
+        },
+        {
+          "step": 250,
+          "tokens": 40960000,
+          "loss": 4.689095079898834
+        },
+        {
+          "step": 375,
+          "tokens": 61440000,
+          "loss": 4.153255790472031
+        },
+        {
+          "step": 500,
+          "tokens": 81920000,
+          "loss": 3.9553498327732086
+        },
+        {
+          "step": 625,
+          "tokens": 102400000,
+          "loss": 3.8456277698278427
+        },
+        {
+          "step": 750,
+          "tokens": 122880000,
+          "loss": 3.7725062370300293
+        },
+        {
+          "step": 875,
+          "tokens": 143360000,
+          "loss": 3.7103026658296585
+        },
+        {
+          "step": 1000,
+          "tokens": 163840000,
+          "loss": 3.666970133781433
+        },
+        {
+          "step": 1125,
+          "tokens": 184320000,
+          "loss": 3.6329669654369354
+        },
+        {
+          "step": 1250,
+          "tokens": 204800000,
+          "loss": 3.595882624387741
+        },
+        {
+          "step": 1375,
+          "tokens": 225280000,
+          "loss": 3.5613535940647125
+        },
+        {
+          "step": 1500,
+          "tokens": 245760000,
+          "loss": 3.5004588961601257
+        },
+        {
+          "step": 1625,
+          "tokens": 266240000,
+          "loss": 3.4546113163232803
+        },
+        {
+          "step": 1750,
+          "tokens": 286720000,
+          "loss": 3.4070185869932175
+        },
+        {
+          "step": 1832,
+          "tokens": 300154880,
+          "loss": 3.392631456255913
+        }
+      ],
+      "label": "D2:  Full-vocab softmax (step 1)",
+      "family": "D2 (Softmax)",
+      "delta_vs_v5_nats": 0.0020945891737937927,
+      "delta_vs_v5_mnats": 2.0945891737937927,
+      "delta_vs_baseline_nats": -0.11539732664823532,
+      "delta_pre_cooldown_vs_v5_nats": -0.03147135674953461,
+      "verdict": "FALSIFIED (NEGATIVE)"
+    },
+    {
+      "name": "pilot_300m_v7_wd005",
+      "final_val_ce": 3.3926813155412674,
+      "final_val_ppl": 29.745602785599772,
+      "checkpoint_sha256": "8a541833018f894b0efa244abe42809d4e930db641901eca3de134086b85cc18",
+      "training_tokens": 300154880,
+      "total_steps": 1832,
+      "parameters_total": 160873012,
+      "parameters_deployed": 160873012,
+      "parameters_auxiliary": 0,
+      "cap_margin": 272605,
+      "model_config": {
+        "d_model": 640,
+        "n_layers": 18,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "d_ff": 3696,
+        "ple_dim": 64,
+        "mlp_type": "relu2",
+        "x0_residual": null
+      },
+      "schedule": {
+        "stage1_tokens": 210042880,
+        "decay_tokens": 90112000,
+        "mix_start_tokens": 150077440
+      },
+      "pre_cooldown_tokens": 204800000,
+      "pre_cooldown_val_ce": 3.6199661791324615,
+      "cooldown_drop_nats": 0.22728486359119415,
+      "skipped_steps": 0,
+      "grad_norm": {
+        "p10": 0.15860075652599334,
+        "median": 0.22976530343294144,
+        "p90": 0.31149988472461704,
+        "max": 1.3847159147262573
+      },
+      "throughput_tok_s": {
+        "overall_median": 26197.56274508014,
+        "stage1_median": 26313.926829049506,
+        "decay_median": 24054.030231414024
+      },
+      "vram_gib": {
+        "max_allocated": 7.013909816741943,
+        "max_reserved": 7.06640625
+      },
+      "active_gpu_hours": 3.315,
+      "val_curve": [
+        {
+          "step": 125,
+          "tokens": 20480000,
+          "loss": 5.698843955993652
+        },
+        {
+          "step": 250,
+          "tokens": 40960000,
+          "loss": 4.767396301031113
+        },
+        {
+          "step": 375,
+          "tokens": 61440000,
+          "loss": 4.243031397461891
+        },
+        {
+          "step": 500,
+          "tokens": 81920000,
+          "loss": 4.02877089381218
+        },
+        {
+          "step": 625,
+          "tokens": 102400000,
+          "loss": 3.924363598227501
+        },
+        {
+          "step": 750,
+          "tokens": 122880000,
+          "loss": 3.8553601652383804
+        },
+        {
+          "step": 875,
+          "tokens": 143360000,
+          "loss": 3.781975895166397
+        },
+        {
+          "step": 1000,
+          "tokens": 163840000,
+          "loss": 3.7475984543561935
+        },
+        {
+          "step": 1125,
+          "tokens": 184320000,
+          "loss": 3.661602735519409
+        },
+        {
+          "step": 1250,
+          "tokens": 204800000,
+          "loss": 3.6199661791324615
+        },
+        {
+          "step": 1375,
+          "tokens": 225280000,
+          "loss": 3.5550680309534073
+        },
+        {
+          "step": 1500,
+          "tokens": 245760000,
+          "loss": 3.496869996190071
+        },
+        {
+          "step": 1625,
+          "tokens": 266240000,
+          "loss": 3.4506866186857224
+        },
+        {
+          "step": 1750,
+          "tokens": 286720000,
+          "loss": 3.4063272029161453
+        },
+        {
+          "step": 1832,
+          "tokens": 300154880,
+          "loss": 3.392681285738945
+        }
+      ],
+      "label": "D4B: Muon weight_decay=0.05",
+      "family": "D4 (WD)",
+      "delta_vs_v5_nats": 0.0021444708108901978,
+      "delta_vs_v5_mnats": 2.1444708108901978,
+      "delta_vs_baseline_nats": -0.11534744501113892,
+      "delta_pre_cooldown_vs_v5_nats": -0.007387802004814148,
+      "verdict": "FALSIFIED (NEGATIVE)"
+    },
+    {
+      "name": "pilot_300m_v7_decay45pct",
+      "final_val_ce": 3.393754668533802,
+      "final_val_ppl": 29.777547458252513,
+      "checkpoint_sha256": "dd5914dcd6c56ed21febe25711b32d8085a686bbf4f6f6c2ef54999bdb309a50",
+      "training_tokens": 300154880,
+      "total_steps": 1832,
+      "parameters_total": 160873012,
+      "parameters_deployed": 160873012,
+      "parameters_auxiliary": 0,
+      "cap_margin": 272605,
+      "model_config": {
+        "d_model": 640,
+        "n_layers": 18,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "d_ff": 3696,
+        "ple_dim": 64,
+        "mlp_type": "relu2",
+        "x0_residual": null
+      },
+      "schedule": {
+        "stage1_tokens": 165150720,
+        "decay_tokens": 135004160,
+        "mix_start_tokens": 150077440
+      },
+      "pre_cooldown_tokens": 204800000,
+      "pre_cooldown_val_ce": 3.5630461871623993,
+      "cooldown_drop_nats": 0.16929151862859726,
+      "skipped_steps": 0,
+      "grad_norm": {
+        "p10": 0.16011518836021424,
+        "median": 0.2224566712975502,
+        "p90": 0.3140149176120759,
+        "max": 1.3846853971481323
+      },
+      "throughput_tok_s": {
+        "overall_median": 25948.472859843503,
+        "stage1_median": 26312.80046174395,
+        "decay_median": 24011.018138252984
+      },
+      "vram_gib": {
+        "max_allocated": 7.013879299163818,
+        "max_reserved": 7.06640625
+      },
+      "active_gpu_hours": 3.345,
+      "val_curve": [
+        {
+          "step": 125,
+          "tokens": 20480000,
+          "loss": 5.6921246945858
+        },
+        {
+          "step": 250,
+          "tokens": 40960000,
+          "loss": 4.766301184892654
+        },
+        {
+          "step": 375,
+          "tokens": 61440000,
+          "loss": 4.245302855968475
+        },
+        {
+          "step": 500,
+          "tokens": 81920000,
+          "loss": 4.033921912312508
+        },
+        {
+          "step": 625,
+          "tokens": 102400000,
+          "loss": 3.922024831175804
+        },
+        {
+          "step": 750,
+          "tokens": 122880000,
+          "loss": 3.8547396510839462
+        },
+        {
+          "step": 875,
+          "tokens": 143360000,
+          "loss": 3.780308350920677
+        },
+        {
+          "step": 1000,
+          "tokens": 163840000,
+          "loss": 3.7400946468114853
+        },
+        {
+          "step": 1125,
+          "tokens": 184320000,
+          "loss": 3.6182199865579605
+        },
+        {
+          "step": 1250,
+          "tokens": 204800000,
+          "loss": 3.5630461871623993
+        },
+        {
+          "step": 1375,
+          "tokens": 225280000,
+          "loss": 3.5165654718875885
+        },
+        {
+          "step": 1500,
+          "tokens": 245760000,
+          "loss": 3.472524181008339
+        },
+        {
+          "step": 1625,
+          "tokens": 266240000,
+          "loss": 3.433568224310875
+        },
+        {
+          "step": 1750,
+          "tokens": 286720000,
+          "loss": 3.4046441167593002
+        },
+        {
+          "step": 1832,
+          "tokens": 300154880,
+          "loss": 3.3937546610832214
+        }
+      ],
+      "label": "D3C: Linear cooldown 45% (1008+824)",
+      "family": "D3 (WSD Decay)",
+      "delta_vs_v5_nats": 0.003217823803424835,
+      "delta_vs_v5_mnats": 3.217823803424835,
+      "delta_vs_baseline_nats": -0.11427409201860428,
+      "delta_pre_cooldown_vs_v5_nats": -0.0643077939748764,
+      "verdict": "FALSIFIED (NEGATIVE)"
+    }
+  ],
+  "promoted_factors": [
+    "pilot_300m_v7_ple32_dm768_dff3152",
+    "pilot_300m_v7_ple32_l22_dff3456",
+    "pilot_300m_v7_lr25x"
+  ],
+  "failed_attempts": [
+    {
+      "name": "pilot_300m_v7_decay45pct_failed_cfg",
+      "reason": "ValueError at startup: stage1=1007, mix_start=916 -> stable_mix=91 (odd), 91*20 % 8 != 0; fixed to 1008+824 (stable_mix=92 even) and re-run cleanly."
+    }
+  ]
+}
