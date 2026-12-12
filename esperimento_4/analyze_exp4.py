@@ -278,7 +278,7 @@ def main() -> None:
     y = np.arange(len(labels))
     bars = ax1.barh(y, deltas, color=colors, height=0.62, alpha=0.92)
     ax1.axvline(0.0, color="#0F172A", linewidth=1.1)
-    ax1.axvline(-5.0, color="#007C99", linestyle="--", linewidth=1.2, label="Promotion threshold (-5.0 mNats)")
+    ax1.axvline(-5.0, color="#007C99", linestyle="--", linewidth=1.2, label="Threshold vs v5 (-5.0 mNats)")
     ax1.set_yticks(y)
     ax1.set_yticklabels(labels, fontsize=9)
     ax1.set_xlabel("Δ Frozen Val CE vs v5_combined (mNats, lower is better)")
@@ -344,9 +344,12 @@ def main() -> None:
         ax1.plot([p[0] for p in front], [p[1] for p in front], linestyle="--", color="#007C99", linewidth=1.5, label="Pareto frontier")
 
     for r, x0, y0 in zip(rows, xs_p, ys_p):
-        short = r["name"].replace("pilot_300m_", "")
-        dy = -0.0020 if short in ("ple32_l22_dff3456", "wd005") else 0.0014
-        ax1.annotate(short, (x0, y0), xytext=(0, 6 if dy > 0 else -12), textcoords="offset points", ha="center", fontsize=8)
+        short = r["label"].split(":")[0]
+        offsets = {"C1": (0, -13), "C2": (12, 8), "C3": (-16, 5), "B1": (8, -14),
+                   "D3C": (-11, 9), "D4B": (13, 5), "D4A": (-4, -17)}
+        ax1.annotate(short, (x0, y0), xytext=offsets.get(short, (0, 7)),
+                     textcoords="offset points", ha="center", fontsize=8)
+    ax1.margins(y=0.11)
     ax1.set_xlabel("Median Throughput on RTX 2070 (k tok/s)")
     ax1.set_ylabel("Final Frozen Val CE (nats, lower is better)")
     ax1.set_title("A. Speed vs Quality Pareto Frontier (RTX 2070 FP16)")
