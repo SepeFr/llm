@@ -342,6 +342,13 @@ def parse_args():
         help="Sinkhorn-Knopp doubly-stochastic projection iterations for mHC (default: 20)",
     )
     p.add_argument(
+        "--mhc-static-res",
+        action="store_true",
+        default=False,
+        help="mHC: learned static per-connection H_res (Sinkhorn once per forward); "
+        "dynamic pre/post gates kept (requires --mhc-streams >= 2)",
+    )
+    p.add_argument(
         "--v-embed-dim",
         type=int,
         default=0,
@@ -566,6 +573,7 @@ def validate_resume_model_config(cfg: MiniPLEConfig, args) -> None:
         ("use_x0_residual", getattr(args, "x0_residual", False)),
         ("mhc_streams", getattr(args, "mhc_streams", 1)),
         ("mhc_sinkhorn_iters", getattr(args, "mhc_sinkhorn_iters", 20)),
+        ("mhc_static_res", getattr(args, "mhc_static_res", False)),
         ("v_embed_dim", getattr(args, "v_embed_dim", 0)),
         ("ngram_mode", getattr(args, "ngram_mode", "none")),
         ("ngram_buckets", getattr(args, "ngram_buckets", 32_768)),
@@ -914,6 +922,7 @@ def main():
             use_x0_residual=args.x0_residual,
             mhc_streams=args.mhc_streams,
             mhc_sinkhorn_iters=args.mhc_sinkhorn_iters,
+            mhc_static_res=args.mhc_static_res,
             v_embed_dim=args.v_embed_dim,
             ngram_mode=args.ngram_mode,
             ngram_buckets=args.ngram_buckets,
@@ -951,7 +960,7 @@ def main():
     )
     print(f"attention output gate: {cfg.attn_gate} (bias={cfg.attn_gate_bias})")
     print(f"cross-layer residuals: value_residual={cfg.use_value_residual}; x0_residual={cfg.use_x0_residual}")
-    print(f"mHC hyper-connections: streams={cfg.mhc_streams}; sinkhorn_iters={cfg.mhc_sinkhorn_iters}; v_embed_dim={cfg.v_embed_dim}")
+    print(f"mHC hyper-connections: streams={cfg.mhc_streams}; sinkhorn_iters={cfg.mhc_sinkhorn_iters}; static_res={cfg.mhc_static_res}; v_embed_dim={cfg.v_embed_dim}")
     print(f"causal ngram PLE: mode={cfg.ngram_mode}; buckets={cfg.ngram_buckets:,}")
     print(
         f"multi-token prediction: mode={cfg.mtp_mode}; weight={cfg.mtp_weight}; "

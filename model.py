@@ -177,6 +177,8 @@ class MiniPLEConfig:
     # Manifold-Constrained Hyper-Connections (DeepSeek mHC, arXiv:2512.24880). 1 = disabled.
     mhc_streams: int = 1
     mhc_sinkhorn_iters: int = 20
+    # Learned static H_res per connection (Sinkhorn of b_res once per forward); pre/post stay dynamic.
+    mhc_static_res: bool = False
 
     # Shared low-rank Token Value Embeddings injected into Attention V (0 = disabled).
     v_embed_dim: int = 0
@@ -260,6 +262,10 @@ class MiniPLEConfig:
             raise ValueError("mhc_streams must be >= 1")
         if self.mhc_sinkhorn_iters < 1:
             raise ValueError("mhc_sinkhorn_iters must be >= 1")
+        if not isinstance(self.mhc_static_res, bool):
+            raise ValueError("mhc_static_res must be a boolean")
+        if self.mhc_static_res and self.mhc_streams < 2:
+            raise ValueError("mhc_static_res=True requires mhc_streams >= 2")
         if self.v_embed_dim < 0:
             raise ValueError("v_embed_dim must be >= 0")
         if self.ngram_mode not in {"none", "replace", "hybrid"}:
@@ -536,14 +542,20 @@ class MHCConn(nn.Module):
 
     _muon_exclude = True
 
-    def __init__(self, d_model: int, n_streams: int, sinkhorn_iters: int = 20, rms_eps: float = 1e-6):
+    def __init__(
+        self, d_model: int, n_streams: int, sinkhorn_iters: int = 20, rms_eps: float = 1e-6,
+        static_res: bool = False,
+    ):
         super().__init__()
         self.n = n_streams
         self.sinkhorn_iters = sinkhorn_iters
         self.rms_eps = rms_eps
+        self.static_res = static_res
         self._rms_scale = math.sqrt(n_streams * d_model)
-        self.phi = nn.Linear(n_streams * d_model, n_streams * n_streams + 2 * n_streams, bias=False)
-        self.alpha = nn.Parameter(torch.full((3,), 0.01))
+        # Static mode drops the n*n dynamic residual rows of phi and their alpha gain.
+        n_out = 2 * n_streams if static_res else n_streams * n_streams + 2 * n_streams
+        self.phi = nn.Linear(n_streams * d_model, n_out, bias=False)
+        self.alpha = nn.Parameter(torch.full((2 if static_res else 3,), 0.01))
         self.b_pre = nn.Parameter(torch.empty(n_streams))
         self.b_post = nn.Parameter(torch.empty(n_streams))
         self.b_res = nn.Parameter(torch.empty(n_streams, n_streams))
@@ -568,11 +580,20 @@ class MHCConn(nn.Module):
             torch.linalg.vector_norm(x_flat, dim=-1, keepdim=True, dtype=torch.float32) + self.rms_eps
         )
         proj = self.phi(x_flat).float() * inv_rms
-        raw_pre, raw_post, raw_res = proj.split((n, n, n * n), dim=-1)
+        if self.static_res:
+            raw_pre, raw_post = proj.split((n, n), dim=-1)
+        else:
+            raw_pre, raw_post, raw_res = proj.split((n, n, n * n), dim=-1)
         h_pre = torch.sigmoid(self.alpha[0] * raw_pre + self.b_pre)
         h_post = 2.0 * torch.sigmoid(self.alpha[1] * raw_post + self.b_post)
-        logits = self.alpha[2] * raw_res.view(b * t, n, n) + self.b_res
-        m = _sinkhorn_knopp(logits, self.sinkhorn_iters)
+        if self.static_res:
+            # One learned doubly-stochastic matrix per connection, balanced once per forward
+            # and shared by every token (expanded contiguously for the fused mix_out kernel).
+            m = _sinkhorn_knopp(self.b_res.float().unsqueeze(0), self.sinkhorn_iters)
+            m = m.expand(b * t, n, n).contiguous()
+        else:
+            logits = self.alpha[2] * raw_res.view(b * t, n, n) + self.b_res
+            m = _sinkhorn_knopp(logits, self.sinkhorn_iters)
         # Keep tiny routing weights in FP32 so GradScaler-scaled dot-product grads
         # (sum over D=768) never overflow FP16's 65,504 max.
         return h_pre, h_post, m
@@ -595,10 +616,12 @@ class MiniPLEBlock(nn.Module):
         self.ple = PLEInjection(cfg)
         if cfg.mhc_streams > 1:
             self.mhc_attn: Optional[MHCConn] = MHCConn(
-                cfg.d_model, cfg.mhc_streams, cfg.mhc_sinkhorn_iters, cfg.rms_eps
+                cfg.d_model, cfg.mhc_streams, cfg.mhc_sinkhorn_iters, cfg.rms_eps,
+                static_res=cfg.mhc_static_res,
             )
             self.mhc_mlp: Optional[MHCConn] = MHCConn(
-                cfg.d_model, cfg.mhc_streams, cfg.mhc_sinkhorn_iters, cfg.rms_eps
+                cfg.d_model, cfg.mhc_streams, cfg.mhc_sinkhorn_iters, cfg.rms_eps,
+                static_res=cfg.mhc_static_res,
             )
         else:
             self.mhc_attn = None
