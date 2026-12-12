@@ -16,6 +16,11 @@ from attention_sinks import (
     sdpa_attention_with_sink,
     sdpa_local_attention_with_sink,
 )
+from mhc_kernels import (
+    mhc_mix_in as _mhc_mix_in,
+    mhc_mix_out as _mhc_mix_out,
+    sinkhorn_knopp as _sinkhorn_knopp,
+)
 from mtp import MTPProjectionHead, soft_mtp_route
 from ngram_embeddings import CausalNgramPLE, DEFAULT_BOS_TOKEN_ID
 
@@ -169,6 +174,13 @@ class MiniPLEConfig:
     use_value_residual: bool = False
     use_x0_residual: bool = False
 
+    # Manifold-Constrained Hyper-Connections (DeepSeek mHC, arXiv:2512.24880). 1 = disabled.
+    mhc_streams: int = 1
+    mhc_sinkhorn_iters: int = 20
+
+    # Shared low-rank Token Value Embeddings injected into Attention V (0 = disabled).
+    v_embed_dim: int = 0
+
     # Causal N-Gram embeddings (replace or 50/50 hybrid with unigram PLE).
     ngram_mode: str = "none"  # "none" | "replace" | "hybrid"
     ngram_buckets: int = 32_768
@@ -244,6 +256,12 @@ class MiniPLEConfig:
             raise ValueError("use_value_residual must be a boolean")
         if not isinstance(self.use_x0_residual, bool):
             raise ValueError("use_x0_residual must be a boolean")
+        if self.mhc_streams < 1:
+            raise ValueError("mhc_streams must be >= 1")
+        if self.mhc_sinkhorn_iters < 1:
+            raise ValueError("mhc_sinkhorn_iters must be >= 1")
+        if self.v_embed_dim < 0:
+            raise ValueError("v_embed_dim must be >= 0")
         if self.ngram_mode not in {"none", "replace", "hybrid"}:
             raise ValueError("ngram_mode must be one of: none, replace, hybrid")
         if self.ngram_buckets <= 0:
@@ -349,6 +367,9 @@ class GQAAttention(nn.Module):
             nn.Parameter(torch.zeros(cfg.n_kv_heads))
             if (cfg.use_value_residual and layer_idx > 0) else None
         )
+        self.v_embed_scale = (
+            nn.Parameter(torch.full((1,), 0.1)) if cfg.v_embed_dim > 0 else None
+        )
 
         self.out_proj = nn.Linear(self.q_width, cfg.d_model, bias=False)
 
@@ -387,6 +408,7 @@ class GQAAttention(nn.Module):
         cache_lengths=None,
         v0: Optional[torch.Tensor] = None,
         return_v: bool = False,
+        v_tok: Optional[torch.Tensor] = None,
     ):
         b, t, _ = x.shape
         h = self.norm(x)
@@ -403,6 +425,8 @@ class GQAAttention(nn.Module):
         if self.v_res_logit is not None and v0 is not None:
             lam = torch.sigmoid(self.v_res_logit).to(v.dtype)[None, None, :, None]
             v = (1.0 - lam) * v + lam * v0.to(v.dtype)
+        if self.v_embed_scale is not None and v_tok is not None:
+            v = v + self.v_embed_scale.to(v.dtype) * v_tok.to(v.dtype)
 
         # Older RMSNorm implementations can promote activations with FP32 weights.
         q = self.q_norm(q).to(v.dtype)
@@ -507,6 +531,61 @@ class PLEInjection(nn.Module):
         return self.out_norm(update)
 
 
+class MHCConn(nn.Module):
+    """Manifold-Constrained Hyper-Connection (DeepSeek mHC, arXiv:2512.24880)."""
+
+    _muon_exclude = True
+
+    def __init__(self, d_model: int, n_streams: int, sinkhorn_iters: int = 20, rms_eps: float = 1e-6):
+        super().__init__()
+        self.n = n_streams
+        self.sinkhorn_iters = sinkhorn_iters
+        self.rms_eps = rms_eps
+        self._rms_scale = math.sqrt(n_streams * d_model)
+        self.phi = nn.Linear(n_streams * d_model, n_streams * n_streams + 2 * n_streams, bias=False)
+        self.alpha = nn.Parameter(torch.full((3,), 0.01))
+        self.b_pre = nn.Parameter(torch.empty(n_streams))
+        self.b_post = nn.Parameter(torch.empty(n_streams))
+        self.b_res = nn.Parameter(torch.empty(n_streams, n_streams))
+        self.reset_mhc_parameters()
+
+    def reset_mhc_parameters(self) -> None:
+        # Identity-preserving init at step 0: H_pre = 1/n, H_post = 1, H_res ≈ I_n.
+        nn.init.normal_(self.phi.weight, mean=0.0, std=0.02)
+        with torch.no_grad():
+            self.alpha.fill_(0.01)
+            self.b_pre.fill_(-math.log(self.n - 1))
+            self.b_post.zero_()
+            self.b_res.zero_()
+            self.b_res.fill_diagonal_(4.0)
+
+    def coefficients(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        b, t, n, d = x.shape
+        x_flat = x.reshape(b * t, n * d)
+        # Linearity of bias-free phi: phi(x / rms(x)) == phi(x) * inv_rms avoids
+        # allocating and saving a (B*T, n*D) normalized activation per sublayer.
+        inv_rms = self._rms_scale / (
+            torch.linalg.vector_norm(x_flat, dim=-1, keepdim=True, dtype=torch.float32) + self.rms_eps
+        )
+        proj = self.phi(x_flat).float() * inv_rms
+        raw_pre, raw_post, raw_res = proj.split((n, n, n * n), dim=-1)
+        h_pre = torch.sigmoid(self.alpha[0] * raw_pre + self.b_pre)
+        h_post = 2.0 * torch.sigmoid(self.alpha[1] * raw_post + self.b_post)
+        logits = self.alpha[2] * raw_res.view(b * t, n, n) + self.b_res
+        m = _sinkhorn_knopp(logits, self.sinkhorn_iters)
+        # Keep tiny routing weights in FP32 so GradScaler-scaled dot-product grads
+        # (sum over D=768) never overflow FP16's 65,504 max.
+        return h_pre, h_post, m
+
+    def mix_in(self, x: torch.Tensor, h_pre: torch.Tensor) -> torch.Tensor:
+        return _mhc_mix_in(x, h_pre)
+
+    def mix_out(
+        self, x: torch.Tensor, y: torch.Tensor, h_res: torch.Tensor, h_post: torch.Tensor
+    ) -> torch.Tensor:
+        return _mhc_mix_out(x, y, h_res, h_post)
+
+
 class MiniPLEBlock(nn.Module):
     def __init__(self, cfg: MiniPLEConfig, is_local: bool, layer_idx: int = 0):
         super().__init__()
@@ -514,6 +593,16 @@ class MiniPLEBlock(nn.Module):
         self.attn = GQAAttention(cfg, is_local=is_local, layer_idx=layer_idx)
         self.mlp = SwiGLUMLP(cfg) if cfg.mlp_type == "swiglu" else ReLU2MLP(cfg)
         self.ple = PLEInjection(cfg)
+        if cfg.mhc_streams > 1:
+            self.mhc_attn: Optional[MHCConn] = MHCConn(
+                cfg.d_model, cfg.mhc_streams, cfg.mhc_sinkhorn_iters, cfg.rms_eps
+            )
+            self.mhc_mlp: Optional[MHCConn] = MHCConn(
+                cfg.d_model, cfg.mhc_streams, cfg.mhc_sinkhorn_iters, cfg.rms_eps
+            )
+        else:
+            self.mhc_attn = None
+            self.mhc_mlp = None
         if cfg.use_x0_residual:
             self.x_resid_scale = nn.Parameter(torch.ones(1))
             self.x0_resid_scale = nn.Parameter(torch.zeros(1))
@@ -522,6 +611,12 @@ class MiniPLEBlock(nn.Module):
             self.x0_resid_scale = None
 
     def _mlp_and_ple(self, x: torch.Tensor, ple: torch.Tensor) -> torch.Tensor:
+        if self.mhc_mlp is not None:
+            h_pre, h_post, h_res = self.mhc_mlp.coefficients(x)
+            h = self.mhc_mlp.mix_in(x, h_pre)
+            y = self.mlp(h).to(x.dtype)
+            y = y + self.ple(h + y, ple).to(x.dtype)
+            return self.mhc_mlp.mix_out(x, y, h_res, h_post)
         x = x + self.mlp(x).to(x.dtype)
         x = x + self.ple(x, ple).to(x.dtype)
         return x
@@ -537,17 +632,26 @@ class MiniPLEBlock(nn.Module):
         v0: Optional[torch.Tensor] = None,
         x0: Optional[torch.Tensor] = None,
         return_v: bool = False,
+        v_tok: Optional[torch.Tensor] = None,
     ):
         if self.x_resid_scale is not None and x0 is not None:
             x = self.x_resid_scale.to(x.dtype) * x + self.x0_resid_scale.to(x.dtype) * x0
+        if self.mhc_attn is not None:
+            h_pre, h_post, h_res = self.mhc_attn.coefficients(x)
+            attn_in = self.mhc_attn.mix_in(x, h_pre)
+        else:
+            attn_in = x
         attn_res = self.attn(
-            x, local_mask, kv_cache, cache_lengths, v0=v0, return_v=return_v
+            attn_in, local_mask, kv_cache, cache_lengths, v0=v0, return_v=return_v, v_tok=v_tok
         )
         if return_v:
             attn_out, v_out = attn_res
         else:
             attn_out, v_out = attn_res, None
-        x = x + attn_out.to(x.dtype)
+        if self.mhc_attn is not None:
+            x = self.mhc_attn.mix_out(x, attn_out.to(x.dtype), h_res, h_post)
+        else:
+            x = x + attn_out.to(x.dtype)
         if checkpoint_mlp and self.training:
             x = checkpoint(self._mlp_and_ple, x, ple, use_reentrant=False)
         else:
@@ -594,6 +698,14 @@ class MiniPLE(nn.Module):
         self.ple_context_proj = nn.Linear(
             cfg.d_model, cfg.n_layers * cfg.ple_dim, bias=False
         )
+        if cfg.v_embed_dim > 0:
+            self.v_embed: Optional[nn.Embedding] = nn.Embedding(cfg.vocab_size, cfg.v_embed_dim)
+            self.v_embed_proj: Optional[nn.Linear] = nn.Linear(
+                cfg.v_embed_dim, cfg.n_kv_heads * cfg.head_dim, bias=False
+            )
+        else:
+            self.v_embed = None
+            self.v_embed_proj = None
 
         self.blocks = nn.ModuleList(
             [
@@ -641,6 +753,10 @@ class MiniPLE(nn.Module):
         for block in self.blocks:
             nn.init.zeros_(block.attn.out_proj.weight)
             nn.init.zeros_(block.mlp.fc2.weight)
+            if block.mhc_attn is not None:
+                block.mhc_attn.reset_mhc_parameters()
+            if block.mhc_mlp is not None:
+                block.mhc_mlp.reset_mhc_parameters()
         if self.mtp_head is not None:
             self.mtp_head.zero_init_residual()
 
@@ -719,7 +835,15 @@ class MiniPLE(nn.Module):
         else:
             ckpt_set = None
 
-        x0 = x if self.cfg.use_x0_residual else None
+        v_tok = (
+            self.v_embed_proj(self._cast_embedding_activation(self.v_embed(input_ids))).view(
+                input_ids.shape[0], t, self.cfg.n_kv_heads, self.cfg.head_dim
+            )
+            if self.v_embed is not None else None
+        )
+        x0 = (x.unsqueeze(2) if self.cfg.mhc_streams > 1 else x) if self.cfg.use_x0_residual else None
+        if self.cfg.mhc_streams > 1:
+            x = x.unsqueeze(2).expand(-1, -1, self.cfg.mhc_streams, -1).contiguous()
         v0: Optional[torch.Tensor] = None
         for index, (block, layer_ple) in enumerate(zip(self.blocks, layer_ples)):
             should_ckpt = (
@@ -732,12 +856,12 @@ class MiniPLE(nn.Module):
             if should_ckpt and self.cfg.grad_ckpt_mode == "block":
                 if need_v0:
                     x, v0 = checkpoint(
-                        block, x, layer_ple, mask, None, None, False, None, x0, True,
+                        block, x, layer_ple, mask, None, None, False, None, x0, True, v_tok,
                         use_reentrant=False,
                     )
-                elif v0_in is not None or x0 is not None:
+                elif v0_in is not None or x0 is not None or v_tok is not None:
                     x = checkpoint(
-                        block, x, layer_ple, mask, None, None, False, v0_in, x0, False,
+                        block, x, layer_ple, mask, None, None, False, v0_in, x0, False, v_tok,
                         use_reentrant=False,
                     )
                 else:
@@ -751,12 +875,15 @@ class MiniPLE(nn.Module):
                     v0=v0_in,
                     x0=x0,
                     return_v=need_v0,
+                    v_tok=v_tok,
                 )
                 if need_v0:
                     x, v0 = res
                 else:
                     x = res
 
+        if self.cfg.mhc_streams > 1:
+            x = x.mean(dim=2)
         hidden = self.final_norm(x).to(x.dtype)
         if cache_lengths is not None:
             cache_lengths.add_(t)

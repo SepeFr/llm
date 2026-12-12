@@ -177,6 +177,12 @@ def parse_args():
                    help="Muon peak LR with Moonlight scaling; --lr controls auxiliary AdamW")
     p.add_argument("--muon-momentum", type=float, default=0.95)
     p.add_argument("--muon-ns-steps", type=int, default=5)
+    p.add_argument("--cautious-wd", action="store_true",
+                   help="Muon Cautious Weight Decay: only decay weights aligned with orthogonalized update sign")
+    p.add_argument("--normuon", action="store_true",
+                   help="NorMuon: neuron-wise (row-wise) RMS normalization after Newton-Schulz preserving Frobenius norm")
+    p.add_argument("--normuon-beta2", type=float, default=0.95,
+                   help="EMA beta2 for NorMuon row-wise second momentum buffer")
     p.add_argument(
         "--warmup-tokens",
         type=int,
@@ -324,6 +330,42 @@ def parse_args():
         help="Add learned per-layer x0 initial embedding residual skip (modded-nanoGPT)",
     )
     p.add_argument(
+        "--mhc-streams",
+        type=int,
+        default=1,
+        help="Manifold-Constrained Hyper-Connections residual stream count (1 = disabled; e.g. 2 or 4)",
+    )
+    p.add_argument(
+        "--mhc-sinkhorn-iters",
+        type=int,
+        default=20,
+        help="Sinkhorn-Knopp doubly-stochastic projection iterations for mHC (default: 20)",
+    )
+    p.add_argument(
+        "--v-embed-dim",
+        type=int,
+        default=0,
+        help="Shared low-rank Token Value Embedding dim injected into Attention V (0 = disabled)",
+    )
+    p.add_argument(
+        "--polar-express",
+        action="store_true",
+        default=False,
+        help="Use 5-step Remez-optimal Polar Express Newton-Schulz coefficients in Muon",
+    )
+    p.add_argument(
+        "--muon-beta-warmup-steps",
+        type=int,
+        default=0,
+        help="Linearly warm up Muon momentum from 0.85 to --muon-momentum over N steps (0 = off)",
+    )
+    p.add_argument(
+        "--cooldown-ema",
+        type=float,
+        default=0.0,
+        help="CPU FP32 EMA decay over cooldown steps (e.g. 0.99; 0 = disabled)",
+    )
+    p.add_argument(
         "--ngram-mode",
         choices=["none", "replace", "hybrid"],
         default="none",
@@ -422,10 +464,21 @@ def make_optimizer(model: nn.Module, args, device: torch.device):
         weight_decay=args.weight_decay, betas=(args.beta1, args.beta2),
         momentum=args.muon_momentum, ns_steps=args.muon_ns_steps,
         compile_ns=args.compile and device.type == "cuda",
+        cautious_wd=getattr(args, "cautious_wd", False),
+        normuon=getattr(args, "normuon", False),
+        normuon_beta2=getattr(args, "normuon_beta2", 0.95),
+        polar_express=getattr(args, "polar_express", False),
     )
     for group in opt.param_groups:
+        extra = ""
+        if group["kind"] == "muon":
+            extra = (
+                f"; cautious_wd={group.get('cautious_wd', False)}"
+                f"; normuon={group.get('normuon', False)}"
+                f"; polar_express={group.get('polar_express', False)}"
+            )
         print(f"optimizer {group['kind']}: {sum(p.numel() for p in group['params']):,} "
-              f"parameters; peak_lr={group['initial_lr']}; decay={group['weight_decay']}")
+              f"parameters; peak_lr={group['initial_lr']}; decay={group['weight_decay']}{extra}")
     return opt
 
 
@@ -511,6 +564,9 @@ def validate_resume_model_config(cfg: MiniPLEConfig, args) -> None:
         ("attn_gate_bias", args.attn_gate_bias),
         ("use_value_residual", getattr(args, "value_residual", False)),
         ("use_x0_residual", getattr(args, "x0_residual", False)),
+        ("mhc_streams", getattr(args, "mhc_streams", 1)),
+        ("mhc_sinkhorn_iters", getattr(args, "mhc_sinkhorn_iters", 20)),
+        ("v_embed_dim", getattr(args, "v_embed_dim", 0)),
         ("ngram_mode", getattr(args, "ngram_mode", "none")),
         ("ngram_buckets", getattr(args, "ngram_buckets", 32_768)),
         ("mtp_mode", getattr(args, "mtp_mode", "none")),
@@ -856,6 +912,9 @@ def main():
             attn_gate_bias=args.attn_gate_bias,
             use_value_residual=args.value_residual,
             use_x0_residual=args.x0_residual,
+            mhc_streams=args.mhc_streams,
+            mhc_sinkhorn_iters=args.mhc_sinkhorn_iters,
+            v_embed_dim=args.v_embed_dim,
             ngram_mode=args.ngram_mode,
             ngram_buckets=args.ngram_buckets,
             bos_token_id=int(meta.get("bos_token_id", 32_759)),
@@ -892,6 +951,7 @@ def main():
     )
     print(f"attention output gate: {cfg.attn_gate} (bias={cfg.attn_gate_bias})")
     print(f"cross-layer residuals: value_residual={cfg.use_value_residual}; x0_residual={cfg.use_x0_residual}")
+    print(f"mHC hyper-connections: streams={cfg.mhc_streams}; sinkhorn_iters={cfg.mhc_sinkhorn_iters}; v_embed_dim={cfg.v_embed_dim}")
     print(f"causal ngram PLE: mode={cfg.ngram_mode}; buckets={cfg.ngram_buckets:,}")
     print(
         f"multi-token prediction: mode={cfg.mtp_mode}; weight={cfg.mtp_weight}; "
@@ -1189,7 +1249,11 @@ def main():
             ) / loss_scale
             return loss_val, None, None
 
+    ema_state: dict[str, torch.Tensor] | None = None
     for step in range(start_step, total_steps):
+        if args.muon_beta_warmup_steps > 0:
+            frac = min(1.0, step / max(1, args.muon_beta_warmup_steps))
+            optimizer.param_groups[0]["momentum"] = 0.85 + frac * (args.muon_momentum - 0.85)
         lr_stage = "stable" if step < stage1_steps else "decay"
         if step < mix_start_steps:
             data_stage = "L2"
@@ -1327,6 +1391,17 @@ def main():
                 f"(scale {scale_before:g} -> {scale_after:g}, "
                 f"consecutive={consecutive_skipped_steps}, total_skipped={total_skipped_steps})"
             )
+        elif args.cooldown_ema > 0.0 and step >= stage1_steps:
+            # Maintain CPU FP32 shadow weights during cooldown (zero extra GPU VRAM).
+            if ema_state is None:
+                ema_state = {k: v.detach().float().cpu().clone() for k, v in raw_model.state_dict().items()}
+            else:
+                d_ema = float(args.cooldown_ema)
+                for k, v in raw_model.state_dict().items():
+                    if v.is_floating_point():
+                        ema_state[k].mul_(d_ema).add_(v.detach().float().cpu(), alpha=1.0 - d_ema)
+                    else:
+                        ema_state[k].copy_(v.detach().cpu())
 
         recent_loss.add_(loss_accum)
         if track_mtp:
@@ -1441,6 +1516,15 @@ def main():
                 stage1_loader, decay_l3_loader, decay_l2_loader, val_loader, sampled_builder
             )
             save_checkpoint(latest, raw_model, optimizer, step, states, args, schedule, scaler)
+
+    if ema_state is not None:
+        raw_model.load_state_dict({k: v.to(device=device, dtype=raw_model.state_dict()[k].dtype) for k, v in ema_state.items()})
+        val_ema = evaluate(raw_model, val_loader, args.eval_sequences, device, dtype, batch_size=eval_batch_size)
+        print(f"  cooldown EMA (decay={args.cooldown_ema}) validation L2 loss: {val_ema:.4f} | ppl {math.exp(min(val_ema, 20)):.2f}")
+        log_metrics(args.out_dir, "validation", step=total_steps,
+                    tokens=total_steps * tokens_per_step, loss=val_ema,
+                    perplexity=math.exp(min(val_ema, 20)),
+                    sequences=args.eval_sequences, full_vocabulary=True)
 
     states = all_loader_states(stage1_loader, decay_l3_loader, decay_l2_loader, val_loader, sampled_builder)
     final_path = args.out_dir / "final_l3_mix.pt"

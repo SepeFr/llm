@@ -12,39 +12,77 @@ import torch
 from torch import nn
 
 
-def orthogonalize(matrix: torch.Tensor, steps: int) -> torch.Tensor:
-    """Quintic Newton-Schulz with independent normalization per matrix."""
+_POLAR_EXPRESS_COEFFS = (
+    (8.28721201814563, -23.595886519098837, 17.300387312530933),
+    (4.107059111542203, -2.9478499167379106, 0.5448431082926601),
+    (3.9486908534822946, -2.908902115962949, 0.5518191394370137),
+    (3.3184196573706015, -2.488488024314874, 0.51004894012372),
+    (2.300652019954817, -1.6689039845747493, 0.4188073119525673),
+)
+
+
+def orthogonalize(matrix: torch.Tensor, steps: int, polar_express: bool = False) -> torch.Tensor:
+    """Quintic Newton-Schulz (stock or Polar Express Remez schedule) per matrix."""
     x = matrix.float()
     transpose = x.size(-2) > x.size(-1)
     if transpose:
         x = x.mT
-    x = x / (x.norm(dim=(-2, -1), keepdim=True) + 1e-7)
+    norm_scale = 1.02 if polar_express else 1.0
+    x = x / (x.norm(dim=(-2, -1), keepdim=True) * norm_scale + 1e-7)
     if x.is_cuda:
         # Turing (sm_75) lacks native BF16 Tensor Cores and falls back to slow emulated
         # MAGMA kernels (and cannot compile BF16 in Inductor); FP16 uses native Tensor Cores.
         ns_dtype = torch.bfloat16 if torch.cuda.get_device_capability(x.device)[0] >= 8 else torch.float16
         x = x.to(ns_dtype)
-    for _ in range(steps):
+    for idx in range(steps):
+        if polar_express:
+            a, b, c = _POLAR_EXPRESS_COEFFS[min(idx, len(_POLAR_EXPRESS_COEFFS) - 1)]
+        else:
+            a, b, c = 3.4445, -4.7750, 2.0315
         gram = x @ x.mT
-        polynomial = -4.7750 * gram + 2.0315 * (gram @ gram)
-        x = 3.4445 * x + polynomial @ x
+        polynomial = b * gram + c * (gram @ gram)
+        x = a * x + polynomial @ x
     return x.mT if transpose else x
 
 
-def update_bucket(weights, gradients, buffers, lr, beta, weight_decay, ns_steps):
-    """One compiled region for momentum, batched NS, decay and weight updates.
+def update_bucket(weights, gradients, buffers, lr, beta, weight_decay, ns_steps,
+                  cautious_wd=False, v_buffers=None, normuon_beta2=0.95,
+                  polar_express=False):
+    """One compiled region for momentum, batched NS, optional NorMuon/CWD, decay and weight updates.
 
     Lists contain disjoint logical matrix views of a single shape. Parameters
     and FP32 momentum remain in their original storage for v1 checkpoints.
     """
-    torch._foreach_lerp_(buffers, gradients, 1.0 - beta)
+    if isinstance(beta, tuple):
+        # foreach's scalar overload would extract a Python number during tracing.
+        beta, complement = ([weight] * len(buffers) for weight in beta)
+    else:
+        complement = 1.0 - beta
+    torch._foreach_lerp_(buffers, gradients, complement)
     directions = torch.stack(torch._foreach_lerp(gradients, buffers, beta))
-    updates = orthogonalize(directions, ns_steps)
+    updates = orthogonalize(directions, ns_steps, polar_express=polar_express)
+    u_fp32 = updates.float()
+    if v_buffers is not None:
+        # NorMuon: neuron-wise (row-wise) RMS normalization preserving Frobenius norm per matrix.
+        v_cur = u_fp32.square().mean(dim=-1, keepdim=True)
+        torch._foreach_lerp_(v_buffers, list(v_cur.unbind(0)), 1.0 - normuon_beta2)
+        v_stack = torch.stack(v_buffers)
+        orig_norm = u_fp32.norm(dim=(-2, -1), keepdim=True)
+        u_norm = u_fp32 * torch.rsqrt(v_stack.clamp_min(1e-10))
+        new_norm = u_norm.norm(dim=(-2, -1), keepdim=True).clamp_min(1e-10)
+        u_fp32 = u_norm * (orig_norm / new_norm)
     scale = 0.2 * math.sqrt(max(weights[0].shape))
-    torch._foreach_mul_(weights, 1.0 - lr * weight_decay)
-    deltas = updates.float() * (-lr * scale)
+    if cautious_wd:
+        if weight_decay > 0.0:
+            w_stack = torch.stack(weights)
+            mask = (u_fp32 * w_stack > 0).to(w_stack.dtype)
+            wd_deltas = w_stack * mask * (-lr * weight_decay)
+            torch._foreach_add_(weights, list(wd_deltas.unbind(0)))
+    else:
+        torch._foreach_mul_(weights, 1.0 - lr * weight_decay)
+    deltas = u_fp32 * (-lr * scale)
     torch._foreach_add_(weights, list(deltas.unbind(0)))
-    return updates
+    return u_fp32
 
 
 class MuonAdamW(torch.optim.Optimizer):
@@ -53,15 +91,17 @@ class MuonAdamW(torch.optim.Optimizer):
     def __init__(self, model: nn.Module, *, lr: float, muon_lr: float,
                  weight_decay: float, betas: tuple[float, float],
                  momentum: float = 0.95, ns_steps: int = 5,
-                 compile_ns: bool = False):
+                 compile_ns: bool = False,
+                 cautious_wd: bool = False, normuon: bool = False,
+                 normuon_beta2: float = 0.95, polar_express: bool = False):
         if lr <= 0 or muon_lr <= 0 or weight_decay < 0:
             raise ValueError("Learning rates must be positive and weight decay nonnegative")
         if not 0 <= momentum < 1 or ns_steps < 1:
             raise ValueError("Muon requires 0 <= momentum < 1 and ns_steps >= 1")
         excluded = {
             id(p) for module in model.modules()
-            if isinstance(module, (nn.Embedding, nn.RMSNorm))
-            for p in module.parameters(recurse=False)
+            if isinstance(module, (nn.Embedding, nn.RMSNorm)) or getattr(module, "_muon_exclude", False)
+            for p in module.parameters(recurse=getattr(module, "_muon_exclude", False))
         }
         hidden, auxiliary, names, aux_names, splits = [], [], [], [], []
         for name, p in model.named_parameters():
@@ -98,7 +138,10 @@ class MuonAdamW(torch.optim.Optimizer):
                  initial_lr=muon_lr, weight_decay=weight_decay,
                  momentum=momentum, ns_steps=ns_steps, nesterov=True,
                  ns_coefficients=(3.4445, -4.7750, 2.0315), ns_eps=1e-7,
-                 scaling="moonlight_0.2_sqrt_max", kind="muon"),
+                 scaling="moonlight_0.2_sqrt_max", cautious_wd=bool(cautious_wd),
+                 normuon=bool(normuon), normuon_beta2=float(normuon_beta2),
+                 polar_express=bool(polar_express),
+                 kind="muon"),
             dict(params=auxiliary, param_names=aux_names,
                  shapes=[list(p.shape) for p in auxiliary], lr=lr,
                  initial_lr=lr, weight_decay=0.0, betas=betas, eps=1e-8,
@@ -127,6 +170,7 @@ class MuonAdamW(torch.optim.Optimizer):
             if compile_ns else update_bucket
         )
         self._lr = torch.zeros((), device=hidden[0].device, dtype=torch.float32)
+        self._beta_weights = (torch.empty_like(self._lr), torch.empty_like(self._lr)) if compile_ns else None
         self.record_diagnostics = False
         self._diagnostics = {}
 
@@ -149,7 +193,16 @@ class MuonAdamW(torch.optim.Optimizer):
         # A tensor LR changes in place without specializing compiled graphs to
         # each Python float during warmup and decay.
         self._lr.fill_(group["lr"])
+        beta = group["momentum"]
+        if self._beta_weights is not None:
+            # Keep warmup values out of Dynamo guards. Round each lerp weight only once.
+            self._beta_weights[0].fill_(beta)
+            self._beta_weights[1].fill_(1.0 - beta)
+            beta = self._beta_weights
         update_squares, weight_squares, count = [], [], 0
+        use_cautious_wd = bool(group.get("cautious_wd", False))
+        use_normuon = bool(group.get("normuon", False))
+        normuon_beta2 = float(group.get("normuon_beta2", 0.95))
         for p in group["params"]:
             if p.grad is None:
                 continue
@@ -158,6 +211,10 @@ class MuonAdamW(torch.optim.Optimizer):
             state = self.state[p]
             if not state:
                 state["momentum_buffer"] = torch.zeros_like(p)
+                if use_normuon:
+                    state["second_momentum_buffer"] = torch.zeros(
+                        (p.shape[0], 1), device=p.device, dtype=torch.float32
+                    )
         for bucket in self._buckets:
             active = [(p, start, rows) for p, start, rows in bucket if p.grad is not None]
             if not active:
@@ -166,11 +223,18 @@ class MuonAdamW(torch.optim.Optimizer):
             gradients = [p.grad.narrow(0, start, rows) for p, start, rows in active]
             buffers = [self.state[p]["momentum_buffer"].narrow(0, start, rows)
                        for p, start, rows in active]
+            v_buffers = (
+                [self.state[p]["second_momentum_buffer"].narrow(0, start, rows)
+                 for p, start, rows in active]
+                if use_normuon else None
+            )
             # Optional unused parameters must not create new compiled list-length
             # specializations or receive momentum/weight-decay updates.
             kernel = self._update_bucket if len(active) == len(bucket) else update_bucket
             updates = kernel(weights, gradients, buffers, self._lr,
-                             group["momentum"], group["weight_decay"], group["ns_steps"])
+                             beta, group["weight_decay"], group["ns_steps"],
+                             use_cautious_wd, v_buffers, normuon_beta2,
+                             bool(group.get("polar_express", False)))
             if self.record_diagnostics:
                 scale = 0.2 * math.sqrt(max(weights[0].shape))
                 update_squares.append(updates.float().square().sum() * scale**2)
@@ -210,6 +274,9 @@ class MuonAdamW(torch.optim.Optimizer):
             for key in keys:
                 if saved.get(key) != current.get(key):
                     raise ValueError(f"Muon checkpoint mismatch for {key}")
+            for opt_key in ("cautious_wd", "normuon"):
+                if bool(saved.get(opt_key, False)) != bool(current.get(opt_key, False)):
+                    raise ValueError(f"Muon checkpoint mismatch for {opt_key}")
         aux = state_dict["adamw"]
         if len(aux["param_groups"]) != 1:
             raise ValueError("Auxiliary AdamW checkpoint group mismatch")

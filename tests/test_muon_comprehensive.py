@@ -21,6 +21,29 @@ def _tiny_model() -> MiniPLE:
 
 
 class MuonUnitTests(unittest.TestCase):
+    def test_compiled_momentum_warmup_reuses_graph(self):
+        from torch._dynamo.testing import CompileCounter
+
+        model = nn.Linear(8, 4)
+        reference = copy.deepcopy(model)
+        kwargs = dict(lr=1e-3, muon_lr=2e-3, weight_decay=0.1,
+                      betas=(0.9, 0.95), normuon=True, polar_express=True)
+        eager = MuonAdamW(reference, **kwargs)
+        counter = CompileCounter()
+        with torch._dynamo.config.patch(cache_size_limit=16):
+            opt = MuonAdamW(model, compile_ns=True, **kwargs)
+            opt._update_bucket = torch.compile(update_bucket, backend=counter,
+                                               fullgraph=True, dynamic=False)
+            for step in range(152):
+                model.weight.grad = reference.weight.grad = torch.randn_like(model.weight)
+                for optimizer in (opt, eager):
+                    optimizer.param_groups[0]["momentum"] = 0.85 + min(step / 150, 1) * 0.1
+                    optimizer.step()
+                torch.testing.assert_close(model.weight, reference.weight)
+                for key, value in eager.state[reference.weight].items():
+                    torch.testing.assert_close(opt.state[model.weight][key], value)
+                self.assertEqual(counter.frame_count, 1)
+
     def test_orthogonalize_tall_wide_square_and_zero(self):
         torch.manual_seed(0)
         for shape in [(32, 16), (16, 32), (24, 24)]:
