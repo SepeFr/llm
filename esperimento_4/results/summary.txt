@@ -1,10 +1,15 @@
-Run | Status | Final Val CE | Delta vs v5_combined (3.3905) | PPL | Skips
---- | --- | ---: | ---: | ---: | ---:
-pilot_300m_v7_ple32_dff4560 | complete | 3.388007 | -0.0025 | 29.61 | 0
-pilot_300m_v7_full_softmax | complete | 3.392631 | +0.0021 | 29.74 | 0
-pilot_300m_v7_lr25x | complete | 3.378852 | -0.0117 | 29.34 | 0
-pilot_300m_v7_ple32_l22_dff3456 | complete | 3.376517 | -0.0140 | 29.27 | 0
-pilot_300m_v7_ple32_dm768_dff3152 | complete | 3.361672 | -0.0289 | 28.84 | 0
-pilot_300m_v7_decay45pct | complete | 3.393755 | +0.0032 | 29.78 | 0
-pilot_300m_v7_swiglu_iso | complete | 3.391701 | +0.0012 | 29.72 | 0
-pilot_300m_v7_wd005 | complete | 3.392681 | +0.0021 | 29.75 | 0
+Rank | Pilot | Final CE | dV5 (mN) | @205M dV5 (mN) | CoolDrop | GradMed | Tok/s | VRAM | Verdict
+ 1 | pilot_300m_v7c_ple16_dm768_l20     | 3.346738 | -43.80 |   -41.7 | 0.2390 | 0.202 |   19823 | 7.39G | PASS VS V5
+ 2 | pilot_300m_v7c_more_global_attn    | 3.349440 | -41.10 |   -36.9 | 0.2410 | 0.201 |   20400 | 7.27G | PASS VS V5
+ 3 | pilot_300m_v7b_ple16_dm768         | 3.349838 | -40.70 |   -41.1 | 0.2364 | 0.208 |   20562 | 7.33G | PASS VS V5
+ 4 | pilot_300m_v7c_adamw_b185_b299     | 3.350857 | -39.68 |   -34.4 | 0.2421 | 0.203 |   20659 | 7.33G | PASS VS V5
+ 5 | pilot_300m_v7_combined             | 3.352985 | -37.55 |   -34.2 | 0.2401 | 0.208 |   21280 | 7.22G | PASS VS V5
+ 6 | pilot_300m_v7_ple32_dm768_dff3152  | 3.361672 | -28.86 |   -31.0 | 0.2347 | 0.224 |   21690 | 7.33G | PASS VS V5
+ 7 | pilot_300m_v7b_dm896_l16_ple32     | 3.364637 | -25.90 |   -23.4 | 0.2394 | 0.206 |   21151 | 6.95G | PASS VS V5
+ 8 | pilot_300m_v7_ple32_l22_dff3456    | 3.376517 | -14.02 |   -16.0 | 0.2348 | 0.226 |   22633 | 7.28G | PASS VS V5
+ 9 | pilot_300m_v7_lr25x                | 3.378852 | -11.68 |   -13.9 | 0.2346 | 0.218 |   26139 | 7.01G | PASS VS V5
+10 | pilot_300m_v7_ple32_dff4560        | 3.388007 |  -2.53 |    -4.5 | 0.2348 | 0.234 |   22810 | 6.94G | MARGINAL (BELOW THRESHOLD)
+11 | pilot_300m_v7_swiglu_iso           | 3.391701 |  +1.16 |    -7.7 | 0.2280 | 0.206 |   26100 | 7.01G | WORSE THAN V5
+12 | pilot_300m_v7_full_softmax         | 3.392631 |  +2.09 |   -31.5 | 0.2033 | 0.251 |   21009 | 6.58G | WORSE THAN V5
+13 | pilot_300m_v7_wd005                | 3.392681 |  +2.14 |    -7.4 | 0.2273 | 0.230 |   26198 | 7.01G | WORSE THAN V5
+14 | pilot_300m_v7_decay45pct           | 3.393755 |  +3.22 |   -64.3 | 0.1693 | 0.222 |   25948 | 7.01G | WORSE THAN V5

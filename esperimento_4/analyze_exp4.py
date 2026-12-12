@@ -22,14 +22,23 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "esperimento_4" / "results"
 
 PILOTS = [
-    ("pilot_300m_v7_ple32_dm768_dff3152", "D1D: ple=32, d_model=768, d_ff=3152", "D1 (PLE->Width)"),
-    ("pilot_300m_v7_ple32_l22_dff3456",   "D1C: ple=32, n_layers=22, d_ff=3456", "D1 (PLE->Depth)"),
-    ("pilot_300m_v7_lr25x",               "D3A: Peak LR 2.5x (1.5e-3 / 2.0e-3)", "D3 (WSD LR)"),
-    ("pilot_300m_v7_ple32_dff4560",       "D1A: ple=32, d_ff=4560",              "D1 (PLE->FFN)"),
-    ("pilot_300m_v7_swiglu_iso",          "D4A: SwiGLU iso-param (d_ff=2464)",   "D4 (MLP)"),
-    ("pilot_300m_v7_full_softmax",        "D2:  Full-vocab softmax (step 1)",    "D2 (Softmax)"),
-    ("pilot_300m_v7_wd005",               "D4B: Muon weight_decay=0.05",         "D4 (WD)"),
-    ("pilot_300m_v7_decay45pct",          "D3C: Linear cooldown 45% (1008+824)", "D3 (WSD Decay)"),
+    # Phase C
+    ("pilot_300m_v7c_ple16_dm768_l20",     "C1: ple=16, dm=768, L=20, d_ff=3024",  "Phase C (Depth)"),
+    ("pilot_300m_v7c_more_global_attn",    "C3: ple=16, dm=768, 8G/10L attn",      "Phase C (Attn)"),
+    ("pilot_300m_v7c_adamw_b185_b299",     "C2: ple=16, dm=768, AdamW(0.85,0.99)", "Phase C (AdamW)"),
+    # Phase B
+    ("pilot_300m_v7b_ple16_dm768",         "B1: ple=16, dm=768, L=18, d_ff=3520",  "Phase B (PLE=16)"),
+    ("pilot_300m_v7_combined",             "Gate: ple=32, dm=768 + LR 2.5x",       "Phase B (Gate)"),
+    ("pilot_300m_v7b_dm896_l16_ple32",     "B2: ple=32, dm=896, L=16, d_ff=2928",  "Phase B (Width)"),
+    # Phase A
+    ("pilot_300m_v7_ple32_dm768_dff3152",  "D1D: ple=32, dm=768, d_ff=3152",       "Phase A (Width)"),
+    ("pilot_300m_v7_ple32_l22_dff3456",    "D1C: ple=32, L=22, d_ff=3456",         "Phase A (Depth)"),
+    ("pilot_300m_v7_lr25x",                "D3A: Peak LR 2.5x (1.5e-3/2.0e-3)",    "Phase A (LR)"),
+    ("pilot_300m_v7_ple32_dff4560",        "D1A: ple=32, d_ff=4560",               "Phase A (FFN)"),
+    ("pilot_300m_v7_swiglu_iso",           "D4A: SwiGLU iso-param (d_ff=2464)",    "Phase A (MLP)"),
+    ("pilot_300m_v7_full_softmax",         "D2:  Full-vocab softmax (step 1)",     "Phase A (Softmax)"),
+    ("pilot_300m_v7_wd005",                "D4B: Muon weight_decay=0.05",          "Phase A (WD)"),
+    ("pilot_300m_v7_decay45pct",           "D3C: Linear cooldown 45% (1008+824)",  "Phase A (Decay)"),
 ]
 
 V5_CONTROL_DIR = ROOT / "esperimento_2" / "results" / "pilot_300m_v5_combined"
@@ -70,6 +79,8 @@ def load_run(run_dir: Path) -> dict[str, Any]:
             elif ev == "complete":
                 complete_rec = rec
 
+    train_pts = list({p["step"]: p for p in train_pts}.values())
+    val_pts = list({p["step"]: p for p in val_pts}.values())
     val_json = json.loads(val_path.read_text()) if val_path.exists() else {}
 
     def finite_vals(pts: list[dict[str, Any]], key: str) -> list[float]:
@@ -106,7 +117,7 @@ def load_run(run_dir: Path) -> dict[str, Any]:
         default=None,
     )
     final_ce = val_json.get("loss")
-    if final_ce is None and val_pts:
+    if final_ce is None and complete_rec and val_pts:
         final_ce = val_pts[-1].get("loss")
     final_ppl = val_json.get("perplexity") or (math.exp(final_ce) if final_ce is not None else None)
 
@@ -132,7 +143,7 @@ def load_run(run_dir: Path) -> dict[str, Any]:
             "d_ff": mc.get("d_ff"),
             "ple_dim": mc.get("ple_dim"),
             "mlp_type": mc.get("mlp_type", "relu2"),
-            "x0_residual": mc.get("x0_residual"),
+            "x0_residual": mc.get("use_x0_residual"),
         },
         "schedule": {
             "stage1_tokens": sched.get("stage1_scheduled_tokens"),
@@ -198,11 +209,11 @@ def main() -> None:
             else None
         )
         if delta_v5 <= PROMOTION_THRESHOLD_NATS and r["skipped_steps"] == 0:
-            verdict = "PROMOTED"
+            verdict = "PASS VS V5"
         elif delta_v5 < 0:
             verdict = "MARGINAL (BELOW THRESHOLD)"
         else:
-            verdict = "FALSIFIED (NEGATIVE)"
+            verdict = "WORSE THAN V5"
         r.update({
             "label": label,
             "family": family,
@@ -223,7 +234,7 @@ def main() -> None:
         "promotion_threshold_nats": PROMOTION_THRESHOLD_NATS,
         "param_cap_track_a": PARAM_CAP,
         "pilots": rows,
-        "promoted_factors": [r["name"] for r in rows if r["verdict"] == "PROMOTED"],
+        "passes_vs_v5": [r["name"] for r in rows if r["verdict"] == "PASS VS V5"],
         "failed_attempts": [
             {
                 "name": "pilot_300m_v7_decay45pct_failed_cfg",
@@ -254,12 +265,12 @@ def main() -> None:
         "axes.grid": True,
         "grid.alpha": 0.25,
     })
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.5, 5.6), gridspec_kw={"width_ratios": [1.05, 1.25]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15.5, 6.8), gridspec_kw={"width_ratios": [1.1, 1.25]})
 
     labels = [r["label"] for r in rows][::-1]
     deltas = [r["delta_vs_v5_mnats"] for r in rows][::-1]
     colors = [
-        "#007C99" if r["verdict"] == "PROMOTED"
+        "#007C99" if r["verdict"] == "PASS VS V5"
         else ("#64748B" if r["delta_vs_v5_mnats"] < 0 else "#C53030")
         for r in rows
     ][::-1]
@@ -287,19 +298,20 @@ def main() -> None:
             if ref_y is not None:
                 xs.append(p["tokens"] / 1e6)
                 ys.append((p["loss"] - ref_y) * 1000.0)
-        is_top = r["verdict"] == "PROMOTED"
+        is_top = idx < 4
+        short = r["name"].replace("pilot_300m_", "")
         ax2.plot(
             xs, ys,
-            label=f"{r['name'].replace('pilot_300m_v7_', '')} ({r['delta_vs_v5_mnats']:+.1f})",
+            label=f"{short} ({r['delta_vs_v5_mnats']:+.1f})" if (is_top or idx in (6, 7, 8, 13)) else None,
             color=palette[idx % len(palette)],
-            linewidth=2.3 if is_top else 1.25,
-            alpha=0.98 if is_top else 0.55,
+            linewidth=2.3 if is_top else 1.0,
+            alpha=0.98 if is_top else 0.35,
             marker="o" if is_top else None,
-            markersize=3.5,
+            markersize=3.2,
         )
     ax2.axhline(0.0, color="#0F172A", linestyle="--", linewidth=1.1, label="v5_combined control (0.0)")
     ax2.axvline(210.0, color="#64748B", linestyle=":", linewidth=1.1)
-    ax2.text(212, ax2.get_ylim()[1] * 0.82 if ax2.get_ylim()[1] > 0 else 8, "Cooldown (210M)", fontsize=8, color="#475569")
+    ax2.text(212, ax2.get_ylim()[1] * 0.82 if ax2.get_ylim()[1] > 0 else 8, "v5 decay (210M)", fontsize=8, color="#475569")
     ax2.set_xlabel("Training tokens (M)")
     ax2.set_ylabel("Val CE − v5_combined (mNats)")
     ax2.set_title("B. Trajectory Δ vs v5_combined over 300M Tokens")
@@ -315,7 +327,7 @@ def main() -> None:
 
     xs_p = [r["throughput_tok_s"]["overall_median"] / 1000.0 for r in rows]
     ys_p = [r["final_val_ce"] for r in rows]
-    cs_p = ["#007C99" if r["verdict"] == "PROMOTED" else ("#64748B" if r["delta_vs_v5_mnats"] < 0 else "#C53030") for r in rows]
+    cs_p = ["#007C99" if r["verdict"] == "PASS VS V5" else ("#64748B" if r["delta_vs_v5_mnats"] < 0 else "#C53030") for r in rows]
     ax1.scatter(xs_p, ys_p, c=cs_p, s=75, zorder=4, edgecolors="#FFFFFF", linewidths=1.2)
     ax1.axhline(v5_ce, color="#0F172A", linestyle="--", linewidth=1.1, label=f"v5_combined CE ({v5_ce:.4f})")
 
@@ -332,7 +344,7 @@ def main() -> None:
         ax1.plot([p[0] for p in front], [p[1] for p in front], linestyle="--", color="#007C99", linewidth=1.5, label="Pareto frontier")
 
     for r, x0, y0 in zip(rows, xs_p, ys_p):
-        short = r["name"].replace("pilot_300m_v7_", "")
+        short = r["name"].replace("pilot_300m_", "")
         dy = -0.0020 if short in ("ple32_l22_dff3456", "wd005") else 0.0014
         ax1.annotate(short, (x0, y0), xytext=(0, 6 if dy > 0 else -12), textcoords="offset points", ha="center", fontsize=8)
     ax1.set_xlabel("Median Throughput on RTX 2070 (k tok/s)")
@@ -342,18 +354,18 @@ def main() -> None:
 
     # Panel B: Pre-cooldown delta (@205M) vs Additional Cooldown gain (@300M - @205M)
     top_rows = rows[:5]
-    names_b = [r["name"].replace("pilot_300m_v7_", "") for r in top_rows]
+    names_b = [r["name"].replace("pilot_300m_", "") for r in top_rows]
     pre_d = [r["delta_pre_cooldown_vs_v5_nats"] * 1000.0 for r in top_rows]
     cool_d = [(r["delta_vs_v5_nats"] - r["delta_pre_cooldown_vs_v5_nats"]) * 1000.0 for r in top_rows]
     xb = np.arange(len(names_b))
     w = 0.36
-    ax2.bar(xb - w / 2, pre_d, width=w, color="#4F46E5", label="Δ at end of Stage 1 (~205M)")
-    ax2.bar(xb + w / 2, cool_d, width=w, color="#007C99", label="Extra Δ during Cooldown (205M→300M)")
+    ax2.bar(xb - w / 2, pre_d, width=w, color="#4F46E5", label="Δ at 204.8M")
+    ax2.bar(xb + w / 2, cool_d, width=w, color="#007C99", label="Δ change from 204.8M to final")
     ax2.axhline(0.0, color="#0F172A", linewidth=1.0)
     ax2.set_xticks(xb)
     ax2.set_xticklabels(names_b, rotation=16, ha="right", fontsize=8.5)
     ax2.set_ylabel("Δ vs v5_combined (mNats, negative = better)")
-    ax2.set_title("B. Gain Decomposition: Stage 1 vs Cooldown (Top 5)")
+    ax2.set_title("B. Gain Decomposition: 204.8M vs Final (Top 5)")
     ax2.legend(loc="lower right", fontsize=8.5, frameon=True)
 
     fig.tight_layout()
