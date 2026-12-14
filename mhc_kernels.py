@@ -21,18 +21,20 @@ except ImportError:
 
 
 def _sinkhorn_pytorch(logits: torch.Tensor, iters: int) -> torch.Tensor:
-    m = torch.exp(logits - logits.amax(dim=-1, keepdim=True))
+    # Log-domain Sinkhorn-Knopp: mathematically identical to exp-space Sinkhorn
+    # for all finite logits, without exp(-88) underflow or 1/eps backward overflow.
+    z = logits
     for _ in range(iters):
-        m = m / (m.sum(dim=-1, keepdim=True) + 1e-12)
-        m = m / (m.sum(dim=-2, keepdim=True) + 1e-12)
-    return m
+        z = z - torch.logsumexp(z, dim=-1, keepdim=True)
+        z = z - torch.logsumexp(z, dim=-2, keepdim=True)
+    return torch.exp(z)
 
 
 if _TRITON_AVAILABLE:
 
     @triton.jit
     def _sinkhorn_fwd_kernel(
-        logits_ptr, out_ptr, r_ptr, c_ptr, argmax_ptr, bt,
+        logits_ptr, out_ptr, z_final_ptr, logr_ptr, logc_ptr, bt,
         iters: tl.constexpr, N: tl.constexpr, BLOCK_BT: tl.constexpr,
     ):
         pid = tl.program_id(0)
@@ -41,32 +43,30 @@ if _TRITON_AVAILABLE:
         ij = tl.arange(0, N)
 
         offs_3d = bt_off[:, None, None] * (N * N) + ij[None, :, None] * N + ij[None, None, :]
-        l = tl.load(logits_ptr + offs_3d, mask=mask_bt[:, None, None], other=0.0).to(tl.float32)
-
-        row_max = tl.max(l, axis=2)
-        is_max = l == row_max[:, :, None]
-        idx_grid = tl.broadcast_to(ij[None, None, :], (BLOCK_BT, N, N))
-        argmax = tl.min(tl.where(is_max, idx_grid, N), axis=2)
         offs_2d = bt_off[:, None] * N + ij[None, :]
-        tl.store(argmax_ptr + offs_2d, argmax.to(tl.int32), mask=mask_bt[:, None])
+        z = tl.load(logits_ptr + offs_3d, mask=mask_bt[:, None, None], other=0.0).to(tl.float32)
 
-        m = tl.exp(l - row_max[:, :, None])
         # Coalesced [iters, bt, N] layout so adjacent tokens write contiguous addresses.
         stride_k = bt * N
         for k in tl.static_range(iters):
-            r = tl.sum(m, axis=2) + 1e-12
-            m = m / r[:, :, None]
-            c = tl.sum(m, axis=1) + 1e-12
-            m = m / c[:, None, :]
-            rc_off = k * stride_k + offs_2d
-            tl.store(r_ptr + rc_off, r, mask=mask_bt[:, None])
-            tl.store(c_ptr + rc_off, c, mask=mask_bt[:, None])
+            rm = tl.max(z, axis=2)
+            lr = rm + tl.log(tl.sum(tl.exp(z - rm[:, :, None]), axis=2))
+            z = z - lr[:, :, None]
 
-        tl.store(out_ptr + offs_3d, m, mask=mask_bt[:, None, None])
+            cm = tl.max(z, axis=1)
+            lc = cm + tl.log(tl.sum(tl.exp(z - cm[:, None, :]), axis=1))
+            z = z - lc[:, None, :]
+
+            rc_off = k * stride_k + offs_2d
+            tl.store(logr_ptr + rc_off, lr, mask=mask_bt[:, None])
+            tl.store(logc_ptr + rc_off, lc, mask=mask_bt[:, None])
+
+        tl.store(z_final_ptr + offs_3d, z, mask=mask_bt[:, None, None])
+        tl.store(out_ptr + offs_3d, tl.exp(z), mask=mask_bt[:, None, None])
 
     @triton.jit
     def _sinkhorn_bwd_kernel(
-        dout_ptr, out_ptr, r_ptr, c_ptr, argmax_ptr, dlogits_ptr, bt,
+        dout_ptr, z_final_ptr, logr_ptr, logc_ptr, dlogits_ptr, bt,
         iters: tl.constexpr, N: tl.constexpr, BLOCK_BT: tl.constexpr,
     ):
         pid = tl.program_id(0)
@@ -76,30 +76,27 @@ if _TRITON_AVAILABLE:
 
         offs_3d = bt_off[:, None, None] * (N * N) + ij[None, :, None] * N + ij[None, None, :]
         offs_2d = bt_off[:, None] * N + ij[None, :]
-        g = tl.load(dout_ptr + offs_3d, mask=mask_bt[:, None, None], other=0.0).to(tl.float32)
-        m = tl.load(out_ptr + offs_3d, mask=mask_bt[:, None, None], other=0.0).to(tl.float32)
+        dout = tl.load(dout_ptr + offs_3d, mask=mask_bt[:, None, None], other=0.0).to(tl.float32)
+        z = tl.load(z_final_ptr + offs_3d, mask=mask_bt[:, None, None], other=0.0).to(tl.float32)
+        g = dout * tl.exp(z)
 
+        # Exact division-free log-domain VJP: for y = x - lse(x), dx = g - exp(y) * sum(g).
         stride_k = bt * N
         for rev_k in tl.static_range(iters):
             k = iters - 1 - rev_k
             rc_off = k * stride_k + offs_2d
-            c = tl.load(c_ptr + rc_off, mask=mask_bt[:, None], other=1.0)
-            r = tl.load(r_ptr + rc_off, mask=mask_bt[:, None], other=1.0)
+            lc = tl.load(logc_ptr + rc_off, mask=mask_bt[:, None], other=0.0)
+            lr = tl.load(logr_ptr + rc_off, mask=mask_bt[:, None], other=0.0)
 
-            dot_c = tl.sum(g * m, axis=1)
-            g = (g - dot_c[:, None, :]) / c[:, None, :]
-            m = m * c[:, None, :]
+            p_col = tl.exp(z)
+            g = g - p_col * tl.sum(g, axis=1)[:, None, :]
+            z = z + lc[:, None, :]
 
-            dot_r = tl.sum(g * m, axis=2)
-            g = (g - dot_r[:, :, None]) / r[:, :, None]
-            m = m * r[:, :, None]
+            p_row = tl.exp(z)
+            g = g - p_row * tl.sum(g, axis=2)[:, :, None]
+            z = z + lr[:, :, None]
 
-        dl = g * m
-        argmax = tl.load(argmax_ptr + offs_2d, mask=mask_bt[:, None], other=0)
-        row_sum_dl = tl.sum(dl, axis=2)
-        is_argmax = ij[None, None, :] == argmax[:, :, None]
-        dl = dl - tl.where(is_argmax, row_sum_dl[:, :, None], 0.0)
-        tl.store(dlogits_ptr + offs_3d, dl, mask=mask_bt[:, None, None])
+        tl.store(dlogits_ptr + offs_3d, g, mask=mask_bt[:, None, None])
 
     # General-N kernels (used for N=2; preserved for backwards compatibility).
     @triton.jit
@@ -330,63 +327,62 @@ if _TRITON_AVAILABLE:
             tl.store(dh_res_ptr + hr_base + 3 * 4 + j, tl.sum(do3 * xj, axis=0))
 
     # --- torch.library.custom_op wrappers (zero graph breaks under torch.compile) ---
-    @torch.library.custom_op("miniple_mhc::sinkhorn_fwd", mutates_args=())
+    @torch.library.custom_op("miniple_mhc::log_sinkhorn_fwd", mutates_args=())
     def _op_sinkhorn_fwd(
         logits: torch.Tensor, iters: int
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         bt, n, _ = logits.shape
         lc = logits.contiguous().float()
         out = torch.empty((bt, n, n), device=logits.device, dtype=torch.float32)
-        r = torch.empty((iters, bt, n), device=logits.device, dtype=torch.float32)
-        c = torch.empty((iters, bt, n), device=logits.device, dtype=torch.float32)
-        argmax = torch.empty((bt, n), device=logits.device, dtype=torch.int32)
+        z_final = torch.empty((bt, n, n), device=logits.device, dtype=torch.float32)
+        log_r = torch.empty((iters, bt, n), device=logits.device, dtype=torch.float32)
+        log_c = torch.empty((iters, bt, n), device=logits.device, dtype=torch.float32)
         block_bt = 64 if n <= 4 else 16
         _sinkhorn_fwd_kernel[(triton.cdiv(bt, block_bt),)](
-            lc, out, r, c, argmax, bt, iters=iters, N=n, BLOCK_BT=block_bt
+            lc, out, z_final, log_r, log_c, bt, iters=iters, N=n, BLOCK_BT=block_bt
         )
-        return out, r, c, argmax
+        return out, z_final, log_r, log_c
 
     @_op_sinkhorn_fwd.register_fake
     def _(logits: torch.Tensor, iters: int):
         bt, n, _ = logits.shape
         return (
             torch.empty((bt, n, n), device=logits.device, dtype=torch.float32),
+            torch.empty((bt, n, n), device=logits.device, dtype=torch.float32),
             torch.empty((iters, bt, n), device=logits.device, dtype=torch.float32),
             torch.empty((iters, bt, n), device=logits.device, dtype=torch.float32),
-            torch.empty((bt, n), device=logits.device, dtype=torch.int32),
         )
 
-    @torch.library.custom_op("miniple_mhc::sinkhorn_bwd", mutates_args=())
+    @torch.library.custom_op("miniple_mhc::log_sinkhorn_bwd", mutates_args=())
     def _op_sinkhorn_bwd(
         grad_out: torch.Tensor,
-        out: torch.Tensor,
-        r: torch.Tensor,
-        c: torch.Tensor,
-        argmax: torch.Tensor,
+        z_final: torch.Tensor,
+        log_r: torch.Tensor,
+        log_c: torch.Tensor,
         iters: int,
     ) -> torch.Tensor:
-        bt, n, _ = out.shape
-        dlogits = torch.empty((bt, n, n), device=out.device, dtype=torch.float32)
+        bt, n, _ = z_final.shape
+        dlogits = torch.empty((bt, n, n), device=z_final.device, dtype=torch.float32)
         block_bt = 64 if n <= 4 else 16
         _sinkhorn_bwd_kernel[(triton.cdiv(bt, block_bt),)](
-            grad_out.contiguous().float(), out, r, c, argmax, dlogits, bt,
+            grad_out.contiguous().float(), z_final, log_r, log_c, dlogits, bt,
             iters=iters, N=n, BLOCK_BT=block_bt,
         )
         return dlogits
 
     @_op_sinkhorn_bwd.register_fake
-    def _(grad_out, out, r, c, argmax, iters):
-        return torch.empty_like(out, dtype=torch.float32)
+    def _(grad_out, z_final, log_r, log_c, iters):
+        return torch.empty_like(z_final, dtype=torch.float32)
 
     def _sinkhorn_setup(ctx, inputs, output):
         _, iters = inputs
-        out, r, c, argmax = output
+        _out, z_final, log_r, log_c = output
         ctx.iters = iters
-        ctx.save_for_backward(out, r, c, argmax)
+        ctx.save_for_backward(z_final, log_r, log_c)
 
-    def _sinkhorn_bwd(ctx, grad_out, _gr, _gc, _ga):
-        out, r, c, argmax = ctx.saved_tensors
-        return _op_sinkhorn_bwd(grad_out, out, r, c, argmax, ctx.iters), None
+    def _sinkhorn_bwd(ctx, grad_out, _gz, _gr, _gc):
+        z_final, log_r, log_c = ctx.saved_tensors
+        return _op_sinkhorn_bwd(grad_out, z_final, log_r, log_c, ctx.iters), None
 
     _op_sinkhorn_fwd.register_autograd(_sinkhorn_bwd, setup_context=_sinkhorn_setup)
 
@@ -675,10 +671,10 @@ if _TRITON_AVAILABLE:
             h_pre = torch.sigmoid(alpha[0] * raw_pre + b_pre)
             h_post = 2.0 * torch.sigmoid(alpha[1] * raw_post + b_post)
             logits = alpha[2] * raw_res.view(bt, n, n) + b_res
-            h_res, r, c, argmax = _op_sinkhorn_fwd(logits, sinkhorn_iters)
+            h_res, z_final, log_r, log_c = _op_sinkhorn_fwd(logits, sinkhorn_iters)
             h_in = _op_mix_in_fwd(x3, h_pre).reshape(b, t, d)
             ctx.save_for_backward(
-                x3, phi_w_low, alpha, h_pre, h_post, h_res, r, c, argmax, proj_raw, norm_x
+                x3, phi_w_low, alpha, h_pre, h_post, z_final, log_r, log_c, proj_raw, norm_x
             )
             ctx.sinkhorn_iters = sinkhorn_iters
             ctx.rms_eps = rms_eps
@@ -691,7 +687,7 @@ if _TRITON_AVAILABLE:
 
         @staticmethod
         def backward(ctx, dh_in, dh_post, dh_res, dx_out):
-            x3, phi_w_low, alpha, h_pre, h_post, h_res, r, c, argmax, proj_raw, norm_x = ctx.saved_tensors
+            x3, phi_w_low, alpha, h_pre, h_post, z_final, log_r, log_c, proj_raw, norm_x = ctx.saved_tensors
             b, t, n, d = ctx.shape
             bt = b * t
             dh_in_2d = (
@@ -703,9 +699,9 @@ if _TRITON_AVAILABLE:
                 if dx_out is None else dx_out.reshape(bt, n, d)
             )
             dh_post_2d = torch.zeros_like(h_post) if dh_post is None else dh_post
-            dh_res_3d = torch.zeros_like(h_res) if dh_res is None else dh_res
+            dh_res_3d = torch.zeros_like(z_final) if dh_res is None else dh_res
 
-            d_logits = _op_sinkhorn_bwd(dh_res_3d, h_res, r, c, argmax, ctx.sinkhorn_iters)
+            d_logits = _op_sinkhorn_bwd(dh_res_3d, z_final, log_r, log_c, ctx.sinkhorn_iters)
             dh_pre = _op_dhpre_n4(dh_in_2d, x3)
 
             inv_rms = ctx.rms_scale / (norm_x + ctx.rms_eps)

@@ -7,6 +7,7 @@ import torch
 import torch.nn.functional as F
 
 from model import MHCConn, MiniPLE, MiniPLEConfig, _HYBRID_LIGER_CE_AVAILABLE, _HybridChunkedLigerCE
+from mhc_kernels import sinkhorn_knopp
 
 
 class TestFusedMHCPreN4(unittest.TestCase):
@@ -157,6 +158,45 @@ class TestAsyncHybridLigerCE(unittest.TestCase):
         self.assertEqual(float(loss_z.detach()), 0.0)
         self.assertEqual(float(h_z.grad.abs().max()), 0.0)
         self.assertEqual(float(w_z.grad.abs().max()), 0.0)
+
+
+class TestLogDomainSinkhornStability(unittest.TestCase):
+    def test_extreme_logit_spread_finite_and_exact(self):
+        # Reproduces the exact logit matrix from step 7,563 (spread ~170) that caused
+        # exp(-95) underflow + 1/1e-12^20 backward overflow in exp-space Sinkhorn.
+        extreme = torch.tensor(
+            [[[-28.5887, 66.2598, -44.0285, -17.6690],
+              [-39.7791, 75.8852, -38.7429, -22.2897],
+              [-94.6039, -21.0042, 12.6424, 17.0982],
+              [-61.2467, 6.3023, -45.5618, 55.8740]]],
+            dtype=torch.float32,
+        )
+        g_out = torch.tensor(
+            [[[0.3, -0.7, 1.1, -0.2],
+              [-0.5, 0.4, -0.8, 0.9],
+              [0.6, 0.2, -0.1, -0.4],
+              [-0.9, 0.5, 0.3, 0.8]]],
+            dtype=torch.float32,
+        )
+        # FP64 exact reference
+        l64 = extreme.double().requires_grad_(True)
+        z = l64
+        for _ in range(20):
+            z = z - torch.logsumexp(z, dim=-1, keepdim=True)
+            z = z - torch.logsumexp(z, dim=-2, keepdim=True)
+        m64 = torch.exp(z)
+        (m64 * g_out.double()).sum().backward()
+
+        devices = ["cpu"] + (["cuda"] if torch.cuda.is_available() else [])
+        for dev in devices:
+            with self.subTest(device=dev):
+                l = extreme.to(dev).detach().requires_grad_(True)
+                m = sinkhorn_knopp(l, 20)
+                (m * g_out.to(dev)).sum().backward()
+                self.assertTrue(torch.isfinite(m).all())
+                self.assertTrue(torch.isfinite(l.grad).all())
+                self.assertLess((m.detach().cpu().double() - m64).abs().max().item(), 1e-6)
+                self.assertLess((l.grad.detach().cpu().double() - l64.grad).abs().max().item(), 1e-6)
 
 
 if __name__ == "__main__":

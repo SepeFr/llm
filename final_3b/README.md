@@ -19,7 +19,7 @@ We completed three full `3B` runs from random initialization:
 ## 2. Protocol & Controlled Setup
 
 - **Canonical Data & Validation:** `data/ultrafineweb_3b` verified `6/6 OK` against [`baselines/3b/data.sha256`](../baselines/3b/data.sha256); immutable `val_l2.bin` (`128 × 2048 = 262,144` targets) and `tokenizer.json` verified via `scripts/verify_artifacts.py --checkpoints none`.
-- **Precision & Kernels:** All three runs trained on `1× NVIDIA RTX 3090 (24 GB)` in `BF16 + FlashAttention-2 + Liger`. For **Webb**, custom `@torch.library.custom_op` Triton kernels (`0` graph breaks, `_FusedMHCPreN4`, async `_HybridChunkedLigerCE`, commit `002cd4b`) accelerated training `2.46×` (`18.5k → 45.4k tok/s`), allowing `ckpt = 0` at `--physical-micro-batch 10`.
+- **Precision & Kernels:** All three runs trained on `1× NVIDIA RTX 3090 (24 GB)` in `BF16 + FlashAttention-2 + Liger`. For **Webb**, custom `@torch.library.custom_op` Triton kernels (`0` graph breaks, `_FusedMHCPreN4`, async `_HybridChunkedLigerCE`, commit `9949979`) accelerated training `2.46×` (`18.5k → 45.4k tok/s`), allowing `ckpt = 0` at `--physical-micro-batch 10`.
 - **Interruption Disclosure (Webb):** At step `7,563`, extreme logit spread (`[-95, +76]`) caused FP32 exp-space Sinkhorn backward underflow/NaN. After deploying exact division-free log-domain Sinkhorn-Knopp (commit `8d5e377`, FP64 parity `< 1e-7`), training resumed cleanly from `latest.pt` (step `7,500`, `63` replayed steps / `10.32M` tokens, explicitly logged in `reports/result_track_a_3b_v8_mhc4_no_x0.json`) and finished at step `18,310` with `0` skips.
 
 ## 3. Results
