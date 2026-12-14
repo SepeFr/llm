@@ -17,8 +17,10 @@ from attention_sinks import (
     sdpa_local_attention_with_sink,
 )
 from mhc_kernels import (
+    can_use_fused_mhc_pre_n4 as _can_use_fused_mhc_pre_n4,
     mhc_mix_in as _mhc_mix_in,
     mhc_mix_out as _mhc_mix_out,
+    mhc_pre_n4 as _mhc_pre_n4,
     sinkhorn_knopp as _sinkhorn_knopp,
 )
 from mtp import MTPProjectionHead, soft_mtp_route
@@ -70,8 +72,17 @@ class _HybridChunkedLigerCE(torch.autograd.Function):
         need_dw = bool(weight.requires_grad)
         dw = torch.zeros_like(weight, dtype=torch.float32) if need_dw else None
 
-        non_ignore = int((y != -100).sum().item()) if bt_n > 0 else 0
-        inv_denom = (1.0 / non_ignore) if non_ignore > 0 else 0.0
+        # Compute inv_denom on-device without a host .item() sync (which would
+        # drain the CUDA queue at the end of every microbatch forward pass).
+        if bt_n > 0:
+            non_ignore_t = (y != -100).sum().to(torch.float32)
+            inv_denom_t = torch.where(
+                non_ignore_t > 0,
+                1.0 / non_ignore_t.clamp_min(1.0),
+                torch.zeros_like(non_ignore_t),
+            )
+        else:
+            inv_denom_t = h.new_zeros((), dtype=torch.float32)
 
         max_fused = 32_768
         block_size = min(max_fused, _triton.next_power_of_2(vocab))
@@ -125,16 +136,15 @@ class _HybridChunkedLigerCE(torch.autograd.Function):
                 dw.add_(torch.matmul(logits.t(), hi).float())
             del logits
 
-        ctx.save_for_backward(dh, dw if dw is not None else h.new_empty(0))
+        ctx.save_for_backward(dh, dw if dw is not None else h.new_empty(0), inv_denom_t)
         ctx.need_dw = need_dw
         ctx.weight_dtype = weight.dtype
-        ctx.inv_denom = inv_denom
-        return total_loss * inv_denom
+        return total_loss * inv_denom_t
 
     @staticmethod
     def backward(ctx, grad_out: torch.Tensor):
-        dh, dw = ctx.saved_tensors
-        scale = grad_out.float() * ctx.inv_denom
+        dh, dw, inv_denom_t = ctx.saved_tensors
+        scale = grad_out.float() * inv_denom_t
         grad_h = (dh.float() * scale).to(dh.dtype)
         grad_w = (dw * scale).to(ctx.weight_dtype) if ctx.need_dw else None
         return grad_h, grad_w, None, None
@@ -601,6 +611,23 @@ class MHCConn(nn.Module):
     def mix_in(self, x: torch.Tensor, h_pre: torch.Tensor) -> torch.Tensor:
         return _mhc_mix_in(x, h_pre)
 
+    def pre_and_mix_in(
+        self, x: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Compute routing weights and mix_in; returns (h_in, h_post, h_res, x_out).
+
+        On CUDA BF16/FP16 with dynamic N=4 streams during training, uses a fused
+        autograd path that routes mix_out's dx directly into a 1-pass dx + dW_phi
+        Triton backward kernel, eliminating 4-way dx addition traffic.
+        """
+        if torch.is_grad_enabled() and _can_use_fused_mhc_pre_n4(x, self.static_res):
+            return _mhc_pre_n4(
+                x, self.phi.weight, self.alpha, self.b_pre, self.b_post, self.b_res,
+                self.sinkhorn_iters, self.rms_eps,
+            )
+        h_pre, h_post, h_res = self.coefficients(x)
+        return self.mix_in(x, h_pre), h_post, h_res, x
+
     def mix_out(
         self, x: torch.Tensor, y: torch.Tensor, h_res: torch.Tensor, h_post: torch.Tensor
     ) -> torch.Tensor:
@@ -635,11 +662,10 @@ class MiniPLEBlock(nn.Module):
 
     def _mlp_and_ple(self, x: torch.Tensor, ple: torch.Tensor) -> torch.Tensor:
         if self.mhc_mlp is not None:
-            h_pre, h_post, h_res = self.mhc_mlp.coefficients(x)
-            h = self.mhc_mlp.mix_in(x, h_pre)
+            h, h_post, h_res, x_out = self.mhc_mlp.pre_and_mix_in(x)
             y = self.mlp(h).to(x.dtype)
             y = y + self.ple(h + y, ple).to(x.dtype)
-            return self.mhc_mlp.mix_out(x, y, h_res, h_post)
+            return self.mhc_mlp.mix_out(x_out, y, h_res, h_post)
         x = x + self.mlp(x).to(x.dtype)
         x = x + self.ple(x, ple).to(x.dtype)
         return x
@@ -660,10 +686,10 @@ class MiniPLEBlock(nn.Module):
         if self.x_resid_scale is not None and x0 is not None:
             x = self.x_resid_scale.to(x.dtype) * x + self.x0_resid_scale.to(x.dtype) * x0
         if self.mhc_attn is not None:
-            h_pre, h_post, h_res = self.mhc_attn.coefficients(x)
-            attn_in = self.mhc_attn.mix_in(x, h_pre)
+            attn_in, h_post, h_res, x_out = self.mhc_attn.pre_and_mix_in(x)
         else:
             attn_in = x
+            x_out = x
         attn_res = self.attn(
             attn_in, local_mask, kv_cache, cache_lengths, v0=v0, return_v=return_v, v_tok=v_tok
         )
@@ -672,7 +698,7 @@ class MiniPLEBlock(nn.Module):
         else:
             attn_out, v_out = attn_res, None
         if self.mhc_attn is not None:
-            x = self.mhc_attn.mix_out(x, attn_out.to(x.dtype), h_res, h_post)
+            x = self.mhc_attn.mix_out(x_out, attn_out.to(x.dtype), h_res, h_post)
         else:
             x = x + attn_out.to(x.dtype)
         if checkpoint_mlp and self.training:

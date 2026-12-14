@@ -470,8 +470,8 @@ class StaticTritonParity(unittest.TestCase):
         y = torch.randn(2, 64, 768)
         outs = []
         for conn, dev in ((cpu, "cpu"), (gpu, "cuda")):
-            xd = x.to(dev).requires_grad_()
-            yd = y.to(dev).requires_grad_()
+            xd = x.to(dev).detach().requires_grad_()
+            yd = y.to(dev).detach().requires_grad_()
             hp, hpo, hr = conn.coefficients(xd)
             out = conn.mix_out(xd, yd + conn.mix_in(xd, hp), hr, hpo)
             out.square().mean().backward()
