@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "status": "verified_track_a_3b_candidate",
+  "track": "A",
+  "run_name": "track_a_3b_v8_mhc4_no_x0",
+  "hypothesis": "Replacing the v5_combined architecture (18L, d_model=640, PLE64, d_ff=3696, x0_residual, LR 2.0x) with a deeper/wider backbone (20L, d_model=768, 12/4 heads, d_ff=2928, PLE16), 4-stream dynamic Manifold-Constrained Hyper-Connections (mHC4, 20 Sinkhorn-Knopp iterations, no x0_residual), and 2.5x symmetric peak LR (AdamW 1.5e-3 / Muon 2.0e-3) within the same <=161.15M Track A parameter budget (160,795,240 params, +9.76% vs baseline) substantially lowers full-vocabulary frozen validation CE and improves all four zero-shot benchmarks over both Baseline 3B and v5_combined.",
+  "code_revision_or_patch": "9949979 (steps 0-7563) -> 833bc8e (resumed from latest.pt step 7500 -> 18310 with exact log-domain Sinkhorn-Knopp)",
+  "command": "OMP_NUM_THREADS=4 TORCHINDUCTOR_COMPILE_THREADS=4 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True .venv/bin/python -u train.py --data-dir data/ultrafineweb_3b --out-dir runs/track_a_3b_v8_mhc4_no_x0 --stage1-tokens 2100000000 --decay-tokens 900000000 --mix-start-tokens 1500000000 --warmup-tokens 10000000 --micro-batch 20 --physical-micro-batch 10 --grad-accum 4 --seq-len 2048 --lr 1.5e-3 --muon-lr 2.0e-3 --cooldown-schedule linear --n-layers 20 --d-model 768 --n-heads 12 --n-kv-heads 4 --d-ff 2928 --ple-dim 16 --mhc-streams 4 --mhc-sinkhorn-iters 20 --attn flash --loss-backend liger --dtype bf16 --sampled-softmax pr360 --full-softmax-at-decay --ce-chunk-size 4096 --compile --compile-mode max-autotune-no-cudagraphs --log-interval 10 --eval-interval 250 --eval-sequences 128 --save-interval 500 --seed 1337",
+  "seed": 1337,
+  "starting_condition": "random_initialization_from_scratch",
+  "base_checkpoint_sha256": null,
+  "inherited_training_tokens": 0,
+  "parameters": {
+    "unique_total_during_training": 160795240,
+    "trainable": 160795240,
+    "active_per_token": 160795240,
+    "auxiliary": 0,
+    "deployed": 160795240
+  },
+  "data": {
+    "manifest": "baselines/3b/data.sha256 (6/6 canonical hashes verified OK)",
+    "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+    "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+    "sources_and_revisions": [
+      "Ultra-FineWeb L2 @ 02c85641e3d19a854be2e09139c25adaa9518063",
+      "Ultra-FineWeb L3 @ bc3b1ba986fcaef6871b9790a413b16267c2de0f"
+    ],
+    "mixture_by_token_count": {
+      "stage1_l2.bin": 1499955200,
+      "decay_l2.bin": 899973120,
+      "decay_l3_qa.bin": 299991040,
+      "decay_l3_style.bin": 299991040
+    },
+    "nonpadding_token_exposures": 2999910400,
+    "replayed_tokens": 10321920,
+    "auxiliary_prediction_events": 0,
+    "sft_unmasked_response_tokens": null
+  },
+  "training": {
+    "effective_batch_tokens": 163840,
+    "context_length": 2048,
+    "optimizer_and_schedule": "Muon (peak_lr=2.0e-3, momentum=0.95, ns_steps=5, wd=0.1) + AdamW (peak_lr=1.5e-3, beta1=0.9, beta2=0.95, wd=0.0); WSD with 10M warmup (62 steps), 2.1B stable, 900M linear cooldown",
+    "precision": "bfloat16 (FlashAttention-2 + Liger fused CE + custom Triton N=4 mHC & log-domain Sinkhorn kernels)",
+    "eval_grid_tokens": 40960000,
+    "all_attempts_gpu_hours": 19.1559
+  },
+  "evaluation": {
+    "final_ce": 2.8903067260980606,
+    "target_ce": 3.0082439556717873,
+    "target_reached": true,
+    "preceding_evaluation": {
+      "step": 15000,
+      "tokens": 2457600000,
+      "loss": 3.012307196855545,
+      "perplexity": 20.334254659023978
+    },
+    "qualifying_evaluation": {
+      "step": 15250,
+      "tokens": 2498560000,
+      "loss": 3.005315214395523,
+      "perplexity": 20.192574074841458
+    },
+    "actual_evaluation_token_positions": [
+      40960000,
+      2088960000,
+      2457600000,
+      2498560000,
+      2999910400
+    ],
+    "checkpoint_sha256": "946503fc794f31432ea9b3075a980805227fd366b822139de90d5e65e960d0e9",
+    "benchmark_outputs": [
+      {
+        "task": "hellaswag",
+        "acc_norm": 0.3626767576180044,
+        "acc_norm_stderr": 0.004797900720081499,
+        "acc": 0.31378211511651066,
+        "acc_stderr": 0.004630806412067467
+      },
+      {
+        "task": "piqa",
+        "acc": 0.6648531011969532,
+        "acc_stderr": 0.011013513128643857,
+        "acc_norm": 0.6523394994559304,
+        "acc_norm_stderr": 0.01111117366139378
+      },
+      {
+        "task": "arc_easy",
+        "acc": 0.5795454545454546,
+        "acc_stderr": 0.01012911427854655,
+        "acc_norm": 0.502104377104377,
+        "acc_norm_stderr": 0.010259692651536938
+      },
+      {
+        "task": "arc_challenge",
+        "acc_norm": 0.2773037542662116,
+        "acc_norm_stderr": 0.01308209583905945,
+        "acc": 0.24744027303754265,
+        "acc_stderr": 0.01261035266329266
+      }
+    ],
+    "task_specific_outputs": [
+      "final_3b/results/track_a_3b_v8_mhc4_no_x0/validation.json",
+      "final_3b/results/track_a_3b_v8_mhc4_no_x0/evaluation.json",
+      "final_3b/results/track_a_3b_v8_mhc4_no_x0/metrics.jsonl"
+    ],
+    "test_set_status": "development_val_l2_frozen_and_public_zero_shot_benchmarks"
+  },
+  "timing": {
+    "definition": "trainer_start_to_complete_with_one_resume_at_step_7500_on_1x_rtx_3090",
+    "process_to_target_seconds": 56946.78,
+    "training_start_to_target_seconds": 68961.38,
+    "wall_clock_total_seconds": 73869.99,
+    "compile_cache_policy": "cold_cache_max_autotune_no_cudagraphs",
+    "segments_and_interruptions": [
+      {
+        "segment": 1,
+        "steps": "0-7563",
+        "duration_seconds": 27556.0,
+        "stop_reason": "FP32 exp-space Sinkhorn backward underflow/NaN at step 7563 (blocks.7.mhc_attn.b_res logit spread 170)"
+      },
+      {
+        "segment": 2,
+        "steps": "7500-18310",
+        "duration_seconds": 41405.38,
+        "resume_checkpoint": "runs/track_a_3b_v8_mhc4_no_x0/latest.pt",
+        "replayed_steps": 63,
+        "fix_commit": "833bc8e (exact division-free log-domain Sinkhorn-Knopp)"
+      }
+    ],
+    "peak_allocated_gib": 19.94,
+    "peak_reserved_gib": 20.23
+  },
+  "environment": {
+    "gpu_model_and_uuid": "NVIDIA GeForce RTX 3090 (GPU-8fc67da2-0e4f-1086-fa46-96424c1555ff)",
+    "gpu_power_clock_policy": "350.00 W default",
+    "driver_cuda_pytorch": "Driver 595.99.02 / CUDA 12.8 / torch==2.8.0+cu128 / flash-attn==2.8.3 / liger-kernel==0.8.4",
+    "package_versions_file": "requirements.txt + requirements-eval.txt (lm_eval @ d6de81643928d653435c431bae19945d41d06b76)",
+    "compile_and_thread_settings": "torch.compile(mode=max-autotune-no-cudagraphs), OMP_NUM_THREADS=4, TORCHINDUCTOR_COMPILE_THREADS=4, PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True"
+  },
+  "correctness_checks": [
+    "scripts/check_starter.py: PASS",
+    "scripts/verify_artifacts.py --checkpoints none: PASS",
+    "sha256sum --check baselines/3b/data.sha256: 6/6 OK",
+    "train.py --validate-data-only: PASS",
+    "pytest tests/: 199 passed, 258 subtests passed (9949979) + 56 passed, 7 subtests passed on tests/test_mhc*.py including log-domain Sinkhorn FP64 parity at logit spread 170 (833bc8e)"
+  ],
+  "limitations": [
+    "Single seed (1337) at full 3B token budget; 300M isolated ablations in esperimento_4 support each architectural and optimizer factor.",
+    "One interruption at step 7563 due to FP32 exp-space Sinkhorn backward underflow; cleanly resumed from latest.pt (step 7500, 63 replayed steps / 10.32M tokens) after deploying mathematically equivalent log-domain Sinkhorn-Knopp (commit 833bc8e).",
+    "Active GPU training time (19.16 h on 1x RTX 3090) is longer than v5_combined (12.04 h) due to 4-stream residual bandwidth and 20L/d=768 backbone, though 2.46x faster than unoptimized mHC4 (45.1 h)."
+  ]
+}

@@ -132,3 +132,15 @@ Sul profilo finale Round 2 (`B=2, ckpt=0`, RTX 3070 Ti, **`150.9 ms`** CUDA tota
   - Benchmark diretto su RTX 3070 Ti (`v8_mhc4_no_x0`, `160,795,240` params, `pr360`):
     - `B=4, ckpt=12 block, ce=2048`: **`22,069 tok/s`** (`371.2 ms/mb`, **`1.92×`** vs `11,469` originale, `loss=9.39277`)
     - `B=2, ckpt=0, ce=4096`: **`25,146–26,077 tok/s`** (`157.1–162.9 ms/mb`, **`2.19×–2.27×`** vs originale, `peak 5.04 / 5.10 GiB`, `loss=9.39331`)
+
+---
+
+## 5. Risultati misurati in produzione 3B su 1× RTX 3090 (24 GB) e fix log-domain Sinkhorn
+
+Il training completo 3B di `v8_mhc4_no_x0` (`18,310` step, `2,999,910,400` token, `--physical-micro-batch 10 --ce-chunk-size 4096`, `ckpt=0`, `--compile-mode max-autotune-no-cudagraphs`) ha confermato integralmente le proiezioni Roofline:
+
+- **Stage 1 (`P=10,240`, step `0→10,436`):** **`45,396 tok/s`** mediani (**`2.46×`** rispetto ai `18,465 tok/s` originali), `peak 19.64 / 19.72 GiB`.
+- **Stage 1 (`P=14,336`, step `10,437→12,817`):** **`44,580 tok/s`** steady-state, `peak 19.65 / 19.72 GiB`.
+- **Decay full-softmax (`V=32,768`, step `12,818→18,310`):** **`41,977 tok/s`** mediani, `peak 19.94 / 20.23 GiB`.
+- **Tempo totale attivo GPU:** **`19.16 ore`** (vs `~45.1 ore` originali → **~26 ore risparmiate**).
+- **Fix stabilità numerica (commit `833bc8e`):** allo step `7,563`, uno spread estremo di logit (`[-95, +76]`) in `blocks.7.mhc_attn.b_res` ha causato underflow FP32 `exp(-95)→0` e overflow `(1/1e-12)^20→NaN` nel backward Sinkhorn in spazio esponenziale. Sostituendo i kernel Sinkhorn con **log-domain Sinkhorn-Knopp esatto senza divisioni** (`miniple_mhc::log_sinkhorn_fwd/bwd`, parità FP64 `9.1e-8` fwd / `1.2e-9` bwd), il run ha ripreso pulito da `latest.pt` (step `7,500`) e completato fino allo step `18,310` con **`0` step skippati** e **`val L2 CE = 2.8903067` (`PPL 17.9988`)**.
