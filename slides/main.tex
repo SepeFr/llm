@@ -1,0 +1,1238 @@
+% !TeX program = lualatex
+\documentclass[aspectratio=169,11pt,t]{beamer}
+
+\usepackage{fontspec}
+%% \setsansfont{AtkinsonHyperlegibleNext}[
+%%   Path=static/,
+%%   Extension=.ttf,
+%%   UprightFont=*-Regular,
+%%   BoldFont=*-Bold,
+%%   ItalicFont=*-Italic,
+%%   BoldItalicFont=*-BoldItalic
+%% ]
+\usefonttheme{professionalfonts}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,shapes.misc,decorations.pathreplacing,positioning,calc}
+
+% Presentation details
+\title{Student Presentation -- Track A}
+%% \subtitle{Track A}
+\author{Francesco Sepe, Leonardo Premutico, Elisa Meloni, Charlotte Carretta}
+\institute{Sapienza Università di Roma}
+\date{December 21, 2026}
+
+% Palette
+\definecolor{Paper}{HTML}{FFFFFF}
+\definecolor{Sapienza}{HTML}{822433}
+\definecolor{Ink}{HTML}{222222}
+\definecolor{Secondary}{HTML}{666666}
+\definecolor{Inactive}{HTML}{B5B0AE}
+\definecolor{ChosenVertex}{HTML}{2455A4}
+\definecolor{Selected}{HTML}{287A4B}
+
+\setbeamercolor{background canvas}{bg=Paper}
+\setbeamercolor{normal text}{fg=Ink,bg=Paper}
+\setbeamercolor{structure}{fg=Sapienza}
+\setbeamercolor{alerted text}{fg=Sapienza}
+\setbeamercolor{title}{fg=Sapienza}
+\setbeamercolor{subtitle}{fg=Secondary}
+\setbeamercolor{frametitle}{fg=Sapienza,bg=Paper}
+\setbeamercolor{author}{fg=Ink}
+\setbeamercolor{institute}{fg=Secondary}
+\setbeamercolor{date}{fg=Secondary}
+\setbeamercolor{page number in head/foot}{fg=Secondary}
+
+% Layout
+\newlength{\slidemargin}
+\setlength{\slidemargin}{10mm}
+\setbeamersize{text margin left=\slidemargin,text margin right=\slidemargin}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}{\small\textbullet}
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{subtitle}{size=\normalsize,series=\mdseries}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamerfont{institute}{size=\small}
+\setbeamerfont{date}{size=\small}
+\setbeamerfont{page number in head/foot}{size=\scriptsize}
+
+\setbeamertemplate{title page}{%
+  \raggedright
+  {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}
+  \vspace{2mm}
+  {\usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}\insertsubtitle\par}
+  \vspace{8mm}
+  {\usebeamerfont{author}\usebeamercolor[fg]{author}\insertauthor\par}
+  \vspace{1mm}
+  {\usebeamerfont{institute}\usebeamercolor[fg]{institute}\insertinstitute\par}
+  \vspace{4mm}
+  {\usebeamerfont{date}\usebeamercolor[fg]{date}\insertdate\par}
+}
+
+\setbeamertemplate{frametitle}{%
+  \vspace*{4mm}
+  \raggedright\insertframetitle\par
+  \vspace{1.5mm}\hrule height 0.4pt
+}
+
+\setbeamertemplate{footline}{%
+  \hfill
+  \usebeamerfont{page number in head/foot}%
+  \usebeamercolor[fg]{page number in head/foot}%
+  \insertframenumber\hspace*{\slidemargin}\par
+  \vspace{3mm}
+}
+
+% Reuse the same coordinates and labels when highlighting a graph.
+\tikzset{
+  vertex/.style={circle,draw=Inactive,fill=Paper,text=Ink,
+                 minimum size=7mm,inner sep=1pt,line width=0.8pt},
+  graph edge/.style={draw=Inactive,line width=0.8pt},
+  selected/.style={draw=Selected,line width=1.2pt}
+}
+
+\tikzset{
+    active edge/.style={draw=Selected,line width=1.5pt},
+    inactive edge/.style={draw=Secondary,line width=0.8pt,dash pattern=on 2pt off 2pt},
+}
+\newcommand{\SnapshotEdges}{%
+    \draw[active edge] (a1) -- (b1);
+    \draw[inactive edge] (a1) -- (c1) -- (b1);
+    \draw[active edge] (b2) -- (a2) -- (c2);
+    \draw[inactive edge] (b2) -- (c2);
+    \draw[active edge] (a3) -- (b3) -- (c3);
+    \draw[inactive edge] (a3) -- (c3);
+    \draw[active edge] (a4) -- (c4);
+    \draw[inactive edge] (a4) -- (b4) -- (c4);
+}
+
+\newcommand{\TemporalGraphExample}{%
+  \begin{tikzpicture}[x=1.22cm,
+    font=\footnotesize,
+    point/.style={vertex,draw=Ink,minimum size=4.5mm,inner sep=0pt},
+    link/.style={graph edge,draw=Ink},
+    times/.style={font=\scriptsize,inner sep=3pt},
+    heading/.style={text=Sapienza,font=\footnotesize\bfseries}
+  ]
+    \node[heading] at (0,1.65) {Temporal graph};
+    \node[heading] at (6.25,1.65) {Snapshots};
+    \node at (2.27,0.5) {\(\Longrightarrow\)};
+
+    % The same triangle anchors are used in every snapshot.
+    \foreach \i/\x in {0/0,1/3.4,2/5.3,3/7.2,4/9.1} {
+      \node[point] (a\i) at (\x,0.95) {\(a\)};
+      \node[point] (b\i) at (\x-0.65,0) {\(b\)};
+      \node[point] (c\i) at (\x+0.65,0) {\(c\)};
+      \ifnum\i>0
+        \node[text=Ink] at (\x,1.35) {\(t=\i\)};
+      \fi
+    }
+    \draw[link] (a0) -- node[times,left] {\(\lambda(ab)=\{1,2,3\}\)} (b0);
+    \draw[link] (a0) -- node[times,right] {\(\lambda(ac)=\{2,4\}\)} (c0);
+    \draw[link] (b0) -- (c0);
+    \node[times] at (0,-0.5) {\(\lambda(bc)=\{3\}\)};
+
+    \SnapshotEdges
+    \draw[Secondary,thin] (2.55,-0.32) |- (9.95,-0.45) -- (9.95,-0.32);
+    \node[text=Ink] at (6.25,-0.66) {Lifetime \(T=4\)};
+    \path (10.05,0); % Keep the rightmost vertex stroke inside the page.
+  \end{tikzpicture}%
+}
+
+\begin{document}
+
+\begin{frame}[plain,c,noframenumbering]
+  \titlepage
+\end{frame}
+
+
+\begin{frame}{Quick Recap}
+  \large
+  \vspace{2mm}
+  Train from scratch on 3 billion tokens and lower full-vocabulary cross-entropy on the fixed validation set.
+
+  \bigskip
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \structure{\Large\textbf{Allowed Changes}}\par
+      \medskip
+      \begin{itemize}
+        \item Architecture
+        \item Embeddings
+        \item Optimizer
+        \item Learning rate schedule
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \structure{\Large\textbf{Constraints}}\par
+      \medskip
+      \begin{itemize}
+        \item Fixed training data
+        \item 3B training targets
+        \item Fixed tokenizer
+        \item Frozen evaluation protocol
+        \item Parameter band: $\pm 10\%$ (131.85--161.15M)
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+
+\begin{frame}[c]{Our Experimental Process}
+  \centering
+  \begin{tikzpicture}[
+    basebox/.style={
+      draw=Ink,
+      fill=Paper,
+      text=Ink,
+      line width=0.8pt,
+      align=center,
+      font=\small
+    },
+    start/.style={
+      basebox,
+      rounded rectangle,
+      minimum width=5.2cm,
+      minimum height=0.64cm,
+      inner xsep=10pt,
+      text height=1.4ex,
+      text depth=0.3ex
+    },
+    process/.style={
+      basebox,
+      rectangle,
+      minimum width=5.2cm,
+      minimum height=0.64cm,
+      inner xsep=8pt,
+      text height=1.4ex,
+      text depth=0.3ex
+    },
+    sideprocess/.style={
+      basebox,
+      rectangle,
+      minimum width=3.5cm,
+      minimum height=0.88cm,
+      inner xsep=8pt,
+      inner ysep=4pt
+    },
+    decision/.style={
+      basebox,
+      diamond,
+      aspect=2.6,
+      inner xsep=3pt,
+      inner ysep=1pt
+    },
+    flow/.style={->,>=stealth,draw=Ink,line width=0.8pt},
+    branchlabel/.style={font=\footnotesize,text=Ink,inner sep=2pt}
+  ]
+    \node[start]    (base)       at (0,  0.00) {Establish a baseline};
+    \node[process]  (analyse)    at (0, -1.00) {Review previous results};
+    \node[process]  (hypothesis) at (0, -2.00) {Formulate a hypothesis};
+    \node[process]  (test)       at (0, -3.00) {Run a controlled experiment};
+    \node[process]  (evaluate)   at (0, -4.00) {Evaluate the results};
+    \node[decision] (decide)     at (0, -5.35) {Promising\\results?};
+
+    \node[sideprocess] (refine)  at (-4.95, -3.125) {Refine the\\hypothesis};
+    \node[sideprocess] (combine) at ( 4.95, -2.625) {Combine successful\\changes};
+
+    \foreach \from/\dest in {base/analyse,analyse/hypothesis,hypothesis/test,test/evaluate,evaluate/decide}
+      \draw[flow] (\from) -- (\dest);
+
+    \draw[flow] (decide.west) -| node[branchlabel,pos=0.18,above] {No} (refine.south);
+    \draw[flow] (refine.north) |- (analyse.west);
+
+    \draw[flow] (decide.east) -| node[branchlabel,pos=0.18,above] {Yes} (combine.south);
+    \draw[flow] (combine.north) |- (base.east);
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}[c]{Our First Hypothesis Was Wrong...}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.44\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        x=0.80cm,
+        y=0.98cm,
+        blk/.style={
+          rectangle,
+          draw=Ink,
+          fill=Paper,
+          text=Ink,
+          line width=0.8pt,
+          align=center,
+          font=\footnotesize,
+          minimum width=1.34cm,
+          minimum height=0.56cm,
+          inner sep=2.5pt
+        },
+        diff/.style={
+          blk,
+          draw=Sapienza,
+          text=Sapienza,
+          minimum width=0.94cm
+        },
+        op/.style={
+          inner sep=0.5pt,
+          text=Ink,
+          font=\Large
+        },
+        arr/.style={->,>=stealth,draw=Ink,line width=0.8pt},
+        darr/.style={->,>=stealth,draw=Sapienza,line width=0.8pt}
+      ]
+        % Headers
+        \node[font=\footnotesize\bfseries,text=Ink] at (1.55, 0.58) {Attention Sink};
+        \node[font=\footnotesize\bfseries,text=Ink] at (5.60, 0.58) {Gated Attention};
+
+        % Divider
+        \draw[Inactive,dashed,line width=0.6pt] (3.55, 0.75) -- (3.55, -4.40);
+
+        % --- Left: Attention Sink ---
+        \node[blk]  (lqkv)  at (0.85, -0.55) {$Q, K, V$};
+        \node[blk]  (lsdpa) at (0.85, -1.68) {SDPA};
+        \node[diff] (lsink) at (2.68, -1.68) {Sink};
+        \node[blk]  (lwo)   at (0.85, -3.55) {$W_O$};
+
+        \draw[arr]  (0.85, 0.24) -- node[left,pos=0.25,font=\scriptsize,text=Secondary] {$h$} (lqkv.north);
+        \draw[arr]  (lqkv.south) -- (lsdpa.north);
+        \draw[darr] (lsink.west) -- (lsdpa.east);
+        \draw[arr]  (lsdpa.south) -- (lwo.north);
+        \draw[arr]  (lwo.south) -- (0.85, -4.35);
+
+        % --- Right: Gated Attention ---
+        \node[blk]  (rqkv)  at (4.65, -0.55) {$Q, K, V$};
+        \node[blk]  (rsdpa) at (4.65, -1.68) {SDPA};
+        \node[op]   (rmul)  at (4.65, -2.62) {$\odot$};
+        \node[blk]  (rwo)   at (4.65, -3.55) {$W_O$};
+        \node[diff,minimum width=1.34cm] (rgate) at (6.72, -1.68) {$\sigma(W_g h)$};
+
+        \draw[arr]  (4.65, 0.24) -- node[left,pos=0.25,font=\scriptsize,text=Secondary] {$h$} (rqkv.north);
+        \fill[Sapienza] (4.65, 0.02) circle (1.3pt);
+        \draw[darr] (4.65, 0.02) -| (rgate.north);
+        \draw[arr]  (rqkv.south) -- (rsdpa.north);
+        \draw[arr]  (rsdpa.south) -- (rmul.north);
+        \draw[darr] (rgate.south) |- (rmul.east);
+        \draw[arr]  (rmul.south) -- (rwo.north);
+        \draw[arr]  (rwo.south) -- (4.65, -4.35);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.53\textwidth}
+      \centering
+      \small
+      \renewcommand{\arraystretch}{1.35}
+      \setlength{\tabcolsep}{0.45em}
+      \begin{tabular}{@{}lrr@{}}
+        \toprule
+        \textbf{Configuration} & \textbf{Params} & \shortstack[r]{\textbf{$\Delta$ CE at 300M}\\\textbf{(nats)}} \\
+        \midrule
+        Baseline & 146.50M & --- \\
+        Gate (FFN 3072) & 152.39M & $+$0.0006 \\
+        Gate (FFN 2816) & 146.50M & $+$0.0092 \\
+        Baseline 1.5$\times$ LR & 146.50M & $-$0.0615 \\
+        \textbf{Baseline 2.0$\times$ LR} & \textbf{146.50M} & \textbf{$-$0.0850} \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[c]{Building Our First Candidate: Webb}
+  \centering
+  \begin{tikzpicture}[
+    blk/.style={
+      rectangle,
+      draw=Ink,
+      fill=Paper,
+      text=Ink,
+      line width=0.8pt,
+      align=center,
+      font=\small,
+      minimum width=1.40cm,
+      minimum height=0.82cm,
+      inner sep=4pt
+    },
+    arr/.style={->,>=stealth,draw=Ink,line width=0.8pt},
+    sarr/.style={->,>=stealth,draw=Sapienza,line width=0.85pt}
+  ]
+    % --- Left: three items with 3 arrows -> Webb ---
+    \node[anchor=east,font=\normalsize,text=Ink] at (3.02,  0.68) {2.0$\times$ learning rate};
+    \node[anchor=east,font=\normalsize,text=Ink] at (3.02,  0.00) {$x_0$ residual};
+    \node[anchor=east,font=\normalsize,text=Ink] at (3.02, -0.68) {Wider FFN};
+
+    \node[
+      rectangle,
+      draw=Sapienza,
+      fill=Paper,
+      text=Sapienza,
+      line width=0.9pt,
+      font=\normalsize\bfseries,
+      minimum width=1.45cm,
+      minimum height=0.82cm
+    ] (webb) at (4.95, 0.00) {Webb};
+
+    \draw[Ink,line width=0.8pt] (3.16,  0.68) -| (3.68, 0.00);
+    \draw[Ink,line width=0.8pt] (3.16, -0.68) -| (3.68, 0.00);
+    \draw[arr]                  (3.16,  0.00) -- (webb.west);
+
+    % Divider
+    \draw[Inactive,dashed,line width=0.6pt] (6.15, 1.15) -- (6.15, -1.15);
+
+    % --- Right: x0 residual between PLE (layer l) and Attn (layer l+1) ---
+    \node[blk] (ple)  at (7.95, 0.00) {PLE};
+    \node[inner sep=0.5pt,text=Ink,font=\Large] (plus) at (9.50, 0.00) {$\oplus$};
+    \node[blk,minimum width=1.50cm] (attn2) at (11.20, 0.00) {Attn\\[-2pt]{\scriptsize$(\ell+1)$}};
+
+    \draw[arr] (6.60, 0.00) -- (ple.west);
+    \draw[arr] (ple.east)   -- (plus.west);
+    \draw[arr] (plus.east)  -- (attn2.west);
+    \draw[arr] (attn2.east) -- (12.50, 0.00);
+
+    % x0 skip connection from above
+    \node[font=\small\bfseries,text=Sapienza] (x0in) at (7.30, 0.95) {$x_0$};
+    \draw[sarr] (x0in.east) -| (plus.north);
+
+    % Formula underneath
+    \node[font=\normalsize,text=Ink] at (9.50, -0.88)
+      {$x'_\ell = \alpha_\ell x_\ell + \textcolor{Sapienza}{\beta_\ell x_0}$};
+  \end{tikzpicture}
+
+  \vspace{5mm}
+
+  \normalsize
+  \renewcommand{\arraystretch}{1.28}
+  \begin{tabular}{@{}l@{\qquad}r@{\qquad}r@{}}
+    \toprule
+    \textbf{Model} & \textbf{Parameters} & \textbf{$\Delta$ 3B CE (nats)} \\
+    \midrule
+    Baseline        & 146.50M       & --- \\
+    Webb ISO        & 146.50M ($+$36) & $-$0.0296 \\
+    \textbf{Webb}   & \textbf{160.87M} & \textbf{$-$0.0520} \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+
+\begin{frame}[c]{Where Should We Spend Our Parameters?}
+  \centering
+  \begin{tikzpicture}[
+    seg/.style={draw=Ink,fill=Paper,line width=0.8pt},
+    lbl/.style={align=center,font=\footnotesize,text=Ink}
+  ]
+    % --- Top bar: Webb (PLE 64, 160.87M params) ---
+    \draw[draw=Sapienza,fill=Paper,line width=0.95pt] (0.00, 0.00) rectangle (3.38, 0.92);
+    \draw[seg] (3.38, 0.00) rectangle (5.15, 0.92);
+    \draw[seg] (5.15, 0.00) rectangle (6.40, 0.92);
+    \draw[seg] (6.40, 0.00) rectangle (13.60, 0.92);
+
+    \node[lbl,text=Sapienza,font=\footnotesize\bfseries] at (1.69, 0.46) {PLE 64\\24.8\% (39.97M)};
+    \node[lbl] at (4.265, 0.46) {Emb\\13.0\%};
+    \node[lbl] at (5.775, 0.46) {Attn\\9.2\%};
+    \node[lbl] at (10.00, 0.46) {FFN\\52.9\%};
+
+    % --- Centered breakdown & cut ---
+    \node[align=center,font=\normalsize,text=Ink] at (6.80, -1.68) {%
+      $\underbrace{37.749\text{M}}_{\text{Static table}} + \underbrace{2.225\text{M}}_{\text{Proj.\ \& norms}} = 39.974\text{M}\;(\approx 39.97\text{M})$\\[10pt]
+      Cutting PLE from 64 to 32 (leaving $\text{PLE 32} \approx 19.99\text{M}$):\\[4pt]
+      $-\underbrace{18.874\text{M}}_{\text{Static table}} - \underbrace{1.106\text{M}}_{\text{Proj.\ \& norms}} \approx \textcolor{Sapienza}{\mathbf{-19.98\text{M}}}$%
+    };
+
+    % --- Bottom bar: PLE 32 + empty freed slot (same 160.87M budget) ---
+    \draw[seg] (0.00, -4.22) rectangle (1.69, -3.30);
+    \draw[draw=Sapienza,dashed,fill=Paper,line width=0.95pt] (1.69, -4.22) rectangle (3.38, -3.30);
+    \draw[seg] (3.38, -4.22) rectangle (5.15, -3.30);
+    \draw[seg] (5.15, -4.22) rectangle (6.40, -3.30);
+    \draw[seg] (6.40, -4.22) rectangle (13.60, -3.30);
+
+    \node[lbl] at (0.845, -3.76) {PLE 32\\19.99M};
+    \node[lbl,text=Sapienza,font=\footnotesize\bfseries] at (2.535, -3.76) {19.98M\\freed};
+    \node[lbl] at (4.265, -3.76) {Emb\\13.0\%};
+    \node[lbl] at (5.775, -3.76) {Attn\\9.2\%};
+    \node[lbl] at (10.00, -3.76) {FFN\\52.9\%};
+  \end{tikzpicture}
+\end{frame}
+
+
+\begin{frame}[c]{Where Should We Spend Our Parameters?}
+
+  \centering
+  \begin{tikzpicture}[
+    arr/.style={->,>=stealth,draw=Sapienza,line width=0.8pt},
+    blk/.style={draw=Ink,fill=Paper,line width=0.8pt},
+    add/.style={draw=Sapienza,fill=Paper,line width=0.85pt}
+  ]
+    % Dividers
+    \draw[Inactive,dashed,line width=0.6pt] (4.25, 2.20) -- (4.25, -0.30);
+    \draw[Inactive,dashed,line width=0.6pt] (8.55, 2.20) -- (8.55, -0.30);
+
+    % --- 1. Wider FFN ---
+    \node[font=\small\bfseries,text=Ink] at (2.05, 2.02) {Wider FFN};
+    \draw[add,dashed] (0.55, 0.58) rectangle (1.20, 1.40);
+    \draw[add,dashed] (2.90, 0.58) rectangle (3.55, 1.40);
+    \draw[blk]        (1.20, 0.58) rectangle (2.90, 1.40);
+    \node[font=\footnotesize,text=Ink] at (2.05, 0.99) {FFN};
+    \draw[arr] (1.17, 1.58) -- (0.55, 1.58);
+    \draw[arr] (2.93, 1.58) -- (3.55, 1.58);
+    \node[font=\footnotesize,text=Ink] at (2.05, 0.04) {$d_{\text{ff}}$: $3696 \to \textcolor{Sapienza}{\mathbf{4560}}$};
+
+    % --- 2. Deeper Transformer ---
+    \node[font=\small\bfseries,text=Ink] at (6.40, 2.02) {Deeper Transformer};
+    \foreach \y in {0.42, 0.68, 0.94} {
+      \draw[blk] (5.25, \y) rectangle (7.25, \y+0.19);
+    }
+    \foreach \y in {1.20, 1.46} {
+      \draw[add,dashed] (5.25, \y) rectangle (7.25, \y+0.19);
+    }
+    \draw[arr] (7.50, 1.18) -- (7.50, 1.66);
+    \node[font=\scriptsize\bfseries,text=Sapienza,anchor=west] at (7.55, 1.42) {$+4$};
+    \node[font=\footnotesize,text=Ink] at (6.40, 0.04) {Layers: $18 \to \textcolor{Sapienza}{\mathbf{22}}$};
+
+    % --- 3. Wider Transformer ---
+    \node[font=\small\bfseries,text=Ink] at (10.85, 2.02) {Wider Transformer};
+    % Stacked Attn + FFN blocks expanding horizontally (d_model + GQA)
+    \draw[blk]        (9.55, 1.04) rectangle (11.20, 1.54);
+    \draw[add,dashed] (11.20, 1.04) rectangle (11.88, 1.54);
+    \node[font=\scriptsize,text=Ink] at (10.375, 1.29) {GQA Attn};
+    \draw[blk]        (9.55, 0.44) rectangle (11.20, 0.94);
+    \draw[add,dashed] (11.20, 0.44) rectangle (11.88, 0.94);
+    \node[font=\scriptsize,text=Ink] at (10.375, 0.69) {Emb / FFN};
+    \draw[arr] (11.22, 1.70) -- (11.88, 1.70);
+    \node[font=\footnotesize,text=Ink,align=center] at (10.85, -0.04)
+      {$d_{\text{model}}$: $640 \to \textcolor{Sapienza}{\mathbf{768}}$\\[-1pt]{\scriptsize GQA $8/2 \to \textcolor{Sapienza}{\mathbf{12/4}}$}};
+  \end{tikzpicture}
+
+  \vspace{4.5mm}
+
+  \normalsize
+  \renewcommand{\arraystretch}{1.28}
+  \begin{tabular}{@{}l@{\qquad}r@{\qquad}r@{}}
+    \toprule
+    \textbf{Configuration (PLE 32 vs. Webb)} & \textbf{Params} & \textbf{$\Delta$ 300M CE (nats)} \\
+    \midrule
+    Webb (PLE 64)                      & 160.87M & --- \\
+    Wider FFN                          & 160.80M & $-$0.0025 \\
+    Deeper Transformer (22 layers)     & 160.78M & $-$0.0140 \\
+    \textbf{Wider Transformer ($d{=}768$, GQA 12/4)} & \textbf{160.87M} & \textbf{$-$0.0289} \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+
+\begin{frame}[c]{Manifold-Constrained Hyper-Connections}
+  \centering
+  \begin{tikzpicture}[
+    x=0.96cm,
+    y=1.0cm,
+    stream/.style={->,>=stealth,draw=Ink,line width=0.85pt},
+    sline/.style={draw=Ink,line width=0.85pt},
+    blk/.style={
+      rectangle,
+      draw=Ink,
+      fill=Paper,
+      text=Ink,
+      line width=0.85pt,
+      align=center,
+      font=\normalsize,
+      minimum width=1.16cm,
+      minimum height=0.70cm
+    },
+    sblk/.style={
+      rectangle,
+      draw=Sapienza,
+      fill=Paper,
+      text=Sapienza,
+      line width=0.85pt,
+      align=center,
+      font=\normalsize,
+      minimum width=0.88cm,
+      minimum height=0.66cm
+    },
+    op/.style={
+      circle,
+      draw=Ink,
+      fill=Paper,
+      text=Ink,
+      line width=0.8pt,
+      inner sep=0pt,
+      minimum size=4.6mm,
+      font=\small
+    },
+    arr/.style={->,>=stealth,draw=Ink,line width=0.8pt},
+    sarr/.style={->,>=stealth,draw=Sapienza,line width=0.85pt}
+  ]
+    % --- Headers ---
+    \node[font=\small\bfseries,text=Ink] at (1.72, 2.22) {Conventional Residual};
+    \node[font=\small\bfseries,text=Ink] at (9.08, 2.22) {mHC (4 Residual Streams)};
+
+    % --- Divider ---
+    \draw[Inactive,dashed,line width=0.6pt] (4.02, 2.38) -- (4.02, -3.16);
+
+    % =========================================================
+    % LEFT: Conventional Residual
+    % =========================================================
+    \node[blk] (FL)    at (1.68,  1.15) {$F_\ell$};
+    \node[op]  (plusL) at (2.48, -0.84) {$+$};
+
+    \node[font=\small,text=Ink,anchor=east] at (0.38, -0.84) {$x_\ell$};
+    \draw[stream] (0.40, -0.84) -- (plusL.west);
+    \draw[stream] (plusL.east)  -- (3.02, -0.84);
+    \node[font=\small,text=Ink,anchor=west] at (3.05, -0.84) {$x_{\ell+1}$};
+
+    \fill[Ink] (0.88, -0.84) circle (1.4pt);
+    \draw[arr] (0.88, -0.84) |- (FL.west);
+    \draw[arr] (FL.east) -| (plusL.north);
+
+    \node[font=\normalsize,text=Ink] at (1.72, -2.88)
+      {$x_{\ell+1} = x_\ell + F_\ell(x_\ell)$};
+
+    % =========================================================
+    % RIGHT: mHC (abstracted matrix box + clean top branch)
+    % =========================================================
+
+    % --- Top compute branch: a_l^T -> F_l -> b_l ---
+    \node[sblk,rounded corners=2pt,fill=Sapienza!7,minimum width=1.5cm] (read) at (5.97, 1.15) {$a_\ell^\top$};
+    \node[blk]  (FR)    at (8.55, 1.15) {$F_\ell$};
+    \node[sblk,rounded corners=2pt,fill=Sapienza!7,minimum width=1.5cm] (write) at (11.26, 1.15) {$b_\ell$};
+
+    \draw[sarr] (read.east) -- (FR.west);
+    \draw[sarr] (FR.east)   -- (write.west);
+
+    % --- Center matrix cube: M_l (4x4 matrix inside box, 2.24 x 2.24) ---
+    % Rows span [-1.96, 0.28] with exact row centers at y = 0.00, -0.56, -1.12, -1.68
+    \fill[Paper] (7.43, -1.96) rectangle (9.67, 0.28);
+    \foreach \k in {1, 2, 3} {
+      \draw[Sapienza!22,line width=0.55pt] (7.43 + \k*0.56, -1.96) -- (7.43 + \k*0.56, 0.28);
+      \draw[Sapienza!22,line width=0.55pt] (7.43, -1.96 + \k*0.56) -- (9.67, -1.96 + \k*0.56);
+    }
+    \draw[Sapienza,line width=0.95pt] (7.43, -1.96) rectangle (9.67, 0.28);
+    \node[fill=Paper,inner sep=3pt,font=\large,text=Sapienza] at (8.55, -0.84) {$M_\ell$};
+
+    % Each stream has its own read tap and weighted residual sum.
+    \foreach \i/\y/\dx in {1/0/-0.54,2/-0.56/-0.18,3/-1.12/0.18,4/-1.68/0.54} {
+      \node[op,minimum size=4.2mm] (sumR\i) at (11.26+\dx,\y) {$+$};
+      \node[font=\footnotesize,text=Ink,anchor=east] at (4.92,\y) {$x_\ell^{(\i)}$};
+      \draw[stream] (4.95,\y) -- (7.43,\y);
+      \draw[stream] (9.67,\y) -- (sumR\i.west);
+      \draw[stream] (sumR\i.east) -- (12.62,\y);
+    }
+    \foreach \i/\y/\dx in {1/0/-0.54,2/-0.56/-0.18,3/-1.12/0.18,4/-1.68/0.54} {
+      \draw[sarr,preaction={draw=Paper,line width=2.6pt,-}]
+        (5.97-\dx,\y) -- ([xshift={-\dx*0.96cm}]read.south);
+      \fill[Sapienza] (5.97-\dx,\y) circle (1.45pt);
+      \draw[sarr,preaction={draw=Paper,line width=2.6pt,-}]
+        (write.south -| sumR\i) -- (sumR\i.north);
+    }
+
+    % --- Right brace for X_{l+1} ---
+    \draw[decorate,decoration={brace,amplitude=4pt},draw=Secondary,line width=0.7pt]
+      (12.76, 0.08) -- (12.76, -1.76)
+      node[midway,right=5pt,font=\small,text=Ink] {$X_{\ell+1}$};
+
+    % --- mHC equation (row-vector convention: X_l in R^{4 x d}) ---
+    \node[font=\normalsize,text=Ink] at (9.08, -2.88)
+      {$X_{\ell+1} = \textcolor{Sapienza}{M_\ell} X_\ell + \textcolor{Sapienza}{b_\ell} F_\ell(\textcolor{Sapienza}{a_\ell^\top} X_\ell)$};
+  \end{tikzpicture}
+\end{frame}
+
+
+\begin{frame}[c]{When Improvements Stop Adding Up}
+  \centering
+  \begin{minipage}{11.8cm}
+    \raggedright
+    \normalsize
+    \renewcommand{\arraystretch}{1.20}
+    \begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}r@{}}
+      \toprule
+      \textbf{300M Config (20L, $d{=}768$, 2.5$\times$ LR)} & \textbf{$\Delta$ 300M CE (nats)} \\
+      \midrule
+      Single-stream ($+ x_0$)              & --- \\
+      Four-stream mHC ($+ x_0$)            & $-$0.0266 \\
+      \textbf{Four-stream mHC (no $x_0$)}  & \textbf{$-$0.0319} \\
+      \bottomrule
+    \end{tabular*}
+
+    \vspace{4.2mm}
+
+    {\centering\large\bfseries\color{Sapienza} Observed Effect of Adding $x_0$ (300M)\par}
+    \vspace{1.8mm}
+
+    \begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}r@{}}
+      \toprule
+      \textbf{Tested 300M Regime} & \textbf{$\Delta$ 300M CE (nats)} \\
+      \midrule
+      Single-stream (18L, $d{=}640$, 1.5$\times$ LR) & $-$0.0128 \\
+      Four-stream mHC (20L, $d{=}768$, 2.5$\times$ LR) & \textcolor{Sapienza}{\textbf{$+$0.0053}} \\
+      \bottomrule
+    \end{tabular*}
+  \end{minipage}
+\end{frame}
+
+
+\begin{frame}[c]{How Far Could We Push It?}
+  \centering
+  \begin{tikzpicture}[
+    seg/.style={draw=Ink,fill=Paper,line width=0.8pt},
+    lbl/.style={align=center,font=\footnotesize,text=Ink},
+    card/.style={
+      rectangle,
+      draw=Ink,
+      fill=Paper,
+      text=Ink,
+      line width=0.75pt,
+      align=center,
+      font=\small,
+      text height=1.5ex,
+      text depth=0.35ex,
+      minimum width=4.20cm,
+      minimum height=0.92cm
+    }
+  ]
+    % --- Caption above bar ---
+    \node[anchor=west,font=\small\bfseries,text=Ink,inner sep=0pt]
+      at (0.00, 1.32) {Outcomes across 43 controlled 300M pilot comparisons};
+    \node[anchor=east,font=\footnotesize,text=Secondary,inner sep=0pt]
+      at (13.60, 1.32) {Practical threshold: 0.005 nats};
+
+    % --- Top bar: 43 controlled comparisons (14 / 22 / 7) ---
+    \draw[draw=Sapienza,fill=Paper,line width=0.95pt] (0.00, 0.00) rectangle (4.43, 0.96);
+    \draw[seg] (4.43, 0.00) rectangle (11.39, 0.96);
+    \draw[seg] (11.39, 0.00) rectangle (13.60, 0.96);
+
+    \node[lbl,text=Sapienza,font=\footnotesize\bfseries] at (2.215, 0.48) {Improved\\14 (33\%)};
+    \node[lbl] at (7.91, 0.48) {Within threshold\\22 (51\%)};
+    \node[lbl] at (12.495, 0.48) {Worse\\7 (16\%)};
+
+    % --- Section label ---
+    \node[anchor=west,font=\small\bfseries,text=Sapienza,inner sep=0pt]
+      at (0.00, -0.78) {Other directions explored};
+
+    % --- 2x3 grid flush with the 13.60cm bar ---
+    \node[card] at (2.10, -1.62) {Multi-token prediction};
+    \node[card] at (6.80, -1.62) {N-gram embeddings};
+    \node[card] at (11.50, -1.62) {Two residual streams};
+
+    \node[card] at (2.10, -2.84) {Alternative optimizers};
+    \node[card] at (6.80, -2.84) {Looped transformers};
+    \node[card] at (11.50, -2.84) {SwiGLU MLP};
+  \end{tikzpicture}
+\end{frame}
+
+% Shared layout for the baseline recap and Voyager closing slide.
+\newif\ifvoyager
+\newcommand{\ArchitectureDiagram}{%
+  \ifvoyager
+    \def\modelwidth{768}\def\ffwidth{2928}\def\plewidth{16}%
+    \def\qheads{12}\def\kvheads{4}%
+    \def\layercount{20}\def\globalcount{7}\def\localcount{13}\def\layerstep{0.785}%
+  \else
+    \def\modelwidth{640}\def\ffwidth{3072}\def\plewidth{64}%
+    \def\qheads{8}\def\kvheads{2}%
+    \def\layercount{18}\def\globalcount{6}\def\localcount{12}\def\layerstep{0.87735}%
+  \fi
+  \makebox[\textwidth][c]{%
+  \resizebox{\dimexpr\textwidth+6mm\relax}{!}{%
+  \begin{tikzpicture}[
+    x=1.0cm,
+    y=1.0cm,
+    arr/.style={->,>=stealth,draw=Ink,line width=1.1pt},
+    stream/.style={->,>=stealth,draw=Ink,line width=1.1pt},
+    sarr/.style={->,>=stealth,draw=Sapienza,line width=1.15pt},
+    sbus/.style={
+      ->,>=stealth,draw=Sapienza,line width=1.15pt,
+      preaction={draw=Paper,line width=3.0pt,-}
+    },
+    mblk/.style={
+      rectangle,
+      rounded corners=2.4pt,
+      draw=Ink,
+      fill=Paper,
+      text=Ink,
+      line width=1.05pt,
+      align=center,
+      font=\large,
+      minimum height=1.08cm,
+      inner xsep=9pt
+    },
+    blk/.style={
+      rectangle,
+      rounded corners=2.4pt,
+      draw=Ink,
+      fill=Paper,
+      text=Ink,
+      line width=1.1pt,
+      align=center,
+      font=\large,
+      minimum height=0.72cm,
+      inner xsep=6pt,
+      inner ysep=4pt
+    },
+    sblk/.style={
+      rectangle,
+      rounded corners=2.4pt,
+      draw=Sapienza,
+      fill=Sapienza!7,
+      text=Sapienza,
+      line width=1.1pt,
+      align=center,
+      font=\large,
+      minimum width=1.56cm,
+      minimum height=0.76cm,
+      inner sep=3pt
+    },
+    extblk/.style={
+      rectangle,
+      rounded corners=2.4pt,
+      draw=Sapienza,
+      fill=Sapienza!7,
+      text=Sapienza,
+      line width=1.1pt,
+      align=center,
+      font=\large,
+      minimum height=0.74cm,
+      inner xsep=7pt,
+      inner ysep=4pt
+    },
+    opcirc/.style={
+      circle,
+      draw=Ink,
+      fill=Paper,
+      text=Ink,
+      line width=1.05pt,
+      inner sep=0pt,
+      minimum size=5.6mm,
+      font=\normalsize\bfseries
+    },
+    sopcirc/.style={
+      circle,
+      draw=Sapienza,
+      fill=Paper,
+      text=Sapienza,
+      line width=1.15pt,
+      inner sep=0pt,
+      minimum size=6.2mm,
+      font=\large\bfseries
+    },
+    streamplus/.style={
+      circle,
+      draw=Ink,
+      fill=Paper,
+      text=Ink,
+      line width=1.0pt,
+      inner sep=0pt,
+      minimum size=4.6mm,
+      font=\footnotesize\bfseries
+    }
+  ]
+    % =========================================================
+    % BOTTOM: SINGLE TRANSFORMER LAYER (4 streams -> a^T -> compute -> b -> 4 streams)
+    % 4 residual streams at y = -1.65, -2.25, -2.85, -3.45 (center -2.55)
+    % =========================================================
+
+    % --- Outer detail frame ---
+    \draw[Ink!65,rounded corners=4pt,line width=1.15pt]
+      (-2.65, -4.15) rectangle (29.20, 5.55);
+
+    % Layer & sub-layer titles
+    \node[anchor=west,font=\Large\bfseries,text=Sapienza,inner sep=0pt]
+      at (-2.15, 5.06) {Inside Transformer Layer $\ell$};
+    \node[anchor=west,font=\large\bfseries,text=Ink,inner sep=0pt]
+      at (0.22, 4.32) {1. Attention};
+    \node[anchor=west,font=\large\bfseries,text=Ink,inner sep=0pt]
+      at (14.80, 5.06) {2. FFN + Gated PLE};
+
+    % =========================================================
+    % 1. ATTENTION SUB-LAYER (x = 0.22 .. 13.28)
+    % =========================================================
+
+    \ifvoyager
+      % Read / Write mHC blocks above the 4-stream buses
+      \node[sblk] (a1) at (1.00, -0.45) {$a_{\ell,1}^\top$};
+      \node[sblk] (b1) at (12.50, -0.45) {$b_{\ell,1}$};
+    \fi
+
+    % RMSNorm directly above a1
+    \node[blk,minimum width=1.60cm,minimum height=0.92cm] (rn1) at (1.00, 1.60) {RMS\\[-1pt]Norm};
+
+    % Separate Q, K, V projections (3 parallel tracks: Q=2.60, K=1.60, V=0.55)
+    \node[blk,minimum width=1.04cm,minimum height=0.68cm] (wq) at (3.10, 2.60) {$W_Q$};
+    \node[blk,minimum width=1.04cm,minimum height=0.68cm] (wk) at (3.10, 1.60) {$W_K$};
+    \node[blk,minimum width=1.04cm,minimum height=0.68cm] (wv) at (3.10, 0.55) {$W_V$};
+
+    % QK-Norm spanning Q and K tracks
+    \node[blk,minimum width=1.46cm,minimum height=1.72cm] (qkn) at (5.05, 2.10) {QK-\\[-1pt]Norm};
+
+    % Separate RoPE / NoPE block spanning Q and K tracks
+    \node[extblk,minimum width=2.04cm,minimum height=1.72cm] (rope) at (7.55, 2.10)
+      {\textbf{RoPE /}\\[-1pt]\textbf{NoPE}\\[2pt]{\small Local / Global}};
+
+    % GQA block spanning Q, K, V tracks
+    \node[blk,minimum width=1.94cm,minimum height=2.76cm] (gqa) at (10.25, 1.58)
+      {\textbf{GQA}\\[2pt]{\small $\qheads\,\text{Q} / \kvheads\,\text{KV}$}};
+
+    % External Sink block above GQA
+    \node[extblk,minimum width=1.70cm,minimum height=0.84cm] (sink) at (10.25, 4.02)
+      {\textbf{Sink}\\[-1pt]{\small learned}};
+
+    % Output projection W_O directly above b1
+    \node[blk,minimum width=1.24cm,minimum height=0.92cm] (wo) at (12.50, 1.60) {$W_O$};
+
+    % Attention internal wiring
+    \ifvoyager
+      \draw[sarr] (a1.north) -- (rn1.south);
+    \fi
+
+    % RMSNorm -> W_Q, W_K, W_V clean 1->3 split
+    \coordinate (qkv_split) at (2.20, 1.60);
+    \draw[Ink,line width=1.1pt] (rn1.east) -- (qkv_split);
+    \fill[Ink] (qkv_split) circle (1.9pt);
+    \draw[arr] (qkv_split) |- (wq.west);
+    \draw[arr] (qkv_split) -- (wk.west);
+    \draw[arr] (qkv_split) |- (wv.west);
+
+    % Q, K -> QK-Norm -> RoPE/NoPE -> GQA
+    \draw[arr] (wq.east) -- node[above,font=\normalsize\bfseries,inner sep=2.5pt] {$Q$} (qkn.west |- wq);
+    \draw[arr] (wk.east) -- node[above,font=\normalsize\bfseries,inner sep=2.5pt] {$K$} (qkn.west |- wk);
+
+    \draw[arr] (qkn.east |- wq) -- (rope.west |- wq);
+    \draw[arr] (qkn.east |- wk) -- (rope.west |- wk);
+
+    \draw[sarr] (rope.east |- wq) -- (gqa.west |- wq);
+    \draw[sarr] (rope.east |- wk) -- (gqa.west |- wk);
+
+    % V passes straight under QK-Norm and RoPE/NoPE into GQA
+    \draw[arr] (wv.east) -- node[above,pos=0.07,font=\normalsize\bfseries,inner sep=2.5pt] {$V$} (gqa.west |- wv);
+
+    % External Sink -> GQA
+    \draw[sarr] (sink.south) -- (gqa.north);
+
+    % GQA -> W_O -> b1
+    \draw[arr]  (gqa.east) -- (wo.west);
+    \ifvoyager
+      \draw[sarr] (wo.south) -- (b1.north);
+
+      % Sub-layer 1 Sinkhorn matrix M_{l,1} (2.40 x 2.40 aligned to 4 streams)
+      \fill[Paper] (5.55, -3.75) rectangle (7.95, -1.35);
+      \foreach \k in {1, 2, 3} {
+        \draw[Sapienza!24,line width=0.65pt] (5.55 + \k*0.60, -3.75) -- (5.55 + \k*0.60, -1.35);
+        \draw[Sapienza!24,line width=0.65pt] (5.55, -3.75 + \k*0.60) -- (7.95, -3.75 + \k*0.60);
+      }
+      \draw[Sapienza,line width=1.15pt] (5.55, -3.75) rectangle (7.95, -1.35);
+      \node[fill=Paper,inner sep=3pt,font=\Large,text=Sapienza] at (6.75, -2.55) {$M_{\ell,1}$};
+    \fi
+
+    % =========================================================
+    % 2. FFN + GATED PLE SUB-LAYER (x = 14.80 .. 28.40)
+    % =========================================================
+
+    \ifvoyager
+      % Read / Write mHC blocks above the 4-stream buses
+      \node[sblk] (a2) at (15.55, -0.45) {$a_{\ell,2}^\top$};
+      \node[sblk] (b2) at (26.85, -0.45) {$b_{\ell,2}$};
+    \fi
+
+    % Clean top-to-bottom FFN column
+    \node[blk,minimum width=2.55cm,minimum height=0.62cm] (rn2)   at (17.75, 3.22) {RMSNorm};
+    \node[blk,minimum width=2.55cm,minimum height=0.66cm] (w1)    at (17.75, 2.26) {$W_1$\;{\normalsize($\modelwidth{\to}\ffwidth$)}};
+    \node[blk,minimum width=2.55cm,minimum height=0.62cm] (relu2) at (17.75, 1.30) {\textbf{ReLU$^2$}};
+    \node[blk,minimum width=2.55cm,minimum height=0.66cm] (w2)    at (17.75, 0.34) {$W_2$\;{\normalsize($\ffwidth{\to}\modelwidth$)}};
+
+    % FFN vertical flow
+    \draw[arr] (rn2.south)   -- (w1.north);
+    \draw[arr] (w1.south)    -- (relu2.north);
+    \draw[arr] (relu2.south) -- (w2.north);
+
+    % Gated PLE components (left-to-right at y = 1.62)
+    \ifvoyager
+      \node[opcirc] (p_hy) at (19.95, 1.62) {$+$};
+    \fi
+    \node[blk,draw=Sapienza,text=Sapienza,minimum width=2.45cm,minimum height=0.80cm] (gate)
+      at (22.10, 1.62) {$\mathrm{GELU}(W_g h')$};
+    \node[sopcirc] (mul) at (24.55, 1.62) {$\odot$};
+    \node[blk,draw=Sapienza,text=Sapienza,minimum width=1.84cm,minimum height=0.84cm] (plewo)
+      at (26.85, 1.62) {$W_o \to$\\[-1pt]Norm};
+
+    \ifvoyager
+      % Combine y_ffn + y_ple cleanly above b2
+      \node[opcirc] (p_out) at (26.85, 0.34) {$+$};
+    \else
+      \node[opcirc] (p_out) at (26.85, -2.55) {$+$};
+    \fi
+
+    % --- Actual _build_ple paths: static lookup + projected RMSNorm(e_tok), / sqrt(2), then RMSNorm ---
+    % Left path: Static PLE table per layer
+    \coordinate (pt_sw) at (21.55, 4.08);
+    \coordinate (pt_ne) at (23.45, 4.82);
+    \fill[Paper] (pt_sw) rectangle (pt_ne);
+    \fill[Sapienza!24] (21.55, 4.376) rectangle (23.45, 4.524);
+    \foreach \r in {1, 2, 3, 4} {
+      \draw[Inactive!75,line width=0.55pt] (21.55, 4.08 + \r*0.148) -- (23.45, 4.08 + \r*0.148);
+    }
+    \foreach \c in {1, 2, 3} {
+      \draw[Inactive!75,line width=0.55pt] (21.55 + \c*0.475, 4.08) -- (21.55 + \c*0.475, 4.82);
+    }
+    \draw[Ink,line width=0.95pt] (pt_sw) rectangle (pt_ne);
+    \draw[Sapienza,line width=1.1pt] (21.55, 4.376) rectangle (23.45, 4.524);
+
+    \node[anchor=south,font=\normalsize\bfseries,text=Sapienza,inner sep=0pt]
+      at (22.50, 4.94) {PLE Table {\small($|V|{\times}\plewidth$)}};
+
+    % Token ID arrow into PLE Table
+    \node[anchor=east,font=\small\bfseries,text=Sapienza,inner sep=0pt] (tokid)
+      at (21.02, 4.45) {ID};
+    \draw[sarr] (tokid.east) ++(0.06, 0) -- (21.55, 4.45);
+
+    % Right path: Projected RMS-normalized token embedding
+    \node[extblk,minimum width=3.15cm,minimum height=0.76cm,font=\normalsize] (plectx)
+      at (26.65, 4.45) {$W_{\text{ctx}}\,\mathrm{RMSNorm}(e_{\text{tok}})$};
+
+    % Combine both paths: (static + contextual) / sqrt(2) BEFORE PLE RMSNorm
+    \node[sopcirc,minimum size=5.4mm,font=\normalsize\bfseries] (plemix) at (24.55, 3.52) {$+$};
+    \draw[sarr] (22.50, 4.08) |- (plemix.west);
+    \draw[sarr] (plectx.south) |- (plemix.east);
+
+    % PLE RMSNorm between mix and Hadamard product
+    \node[blk,draw=Sapienza,text=Sapienza,minimum width=1.55cm,minimum height=0.52cm,font=\normalsize]
+      (plenorm) at (24.55, 2.48) {RMSNorm};
+    \draw[sarr] (plemix.south) -- node[midway,right=4pt,font=\small\bfseries,text=Sapienza,inner sep=1pt] {$\tfrac{1}{\sqrt{2}}\,\mathrm{PLE}_\ell$} (plenorm.north);
+    \draw[sarr] (plenorm.south) -- (mul.north);
+
+    % Sub-layer 2 wiring (zero crossings, crisp Ink labels)
+    \ifvoyager
+      \draw[sarr] (a2.north) |- (rn2.west);
+      \coordinate (tap_h) at (15.55, 3.22);
+      \fill[Sapienza] (tap_h) circle (1.9pt);
+      \draw[arr] (tap_h) -- (15.55, 3.92) -| node[above,pos=0.25,font=\normalsize\bfseries,text=Ink,inner sep=3pt] {$h$} (p_hy.north);
+
+      % y_ffn exits W_2 -> splits to (p_hy) and straight to (p_out)
+      \draw[arr] (w2.east) -- (p_out.west);
+      \coordinate (tap_y) at (19.95, 0.34);
+      \fill[Ink] (tap_y) circle (1.9pt);
+      \draw[arr] (tap_y) -- (p_hy.south);
+      \node[below,font=\normalsize\bfseries,text=Ink,inner sep=3pt] at (23.50, 0.34) {$y_{\text{ffn}}$};
+
+      % (p_hy) -> GELU(W_g h') -> mul -> W_o/Norm -> (p_out) -> b2
+      \draw[arr]  (p_hy.east) -- node[above,font=\normalsize\bfseries,text=Ink,inner sep=2.5pt] {$h'$} (gate.west);
+    \else
+      % The baseline adds the FFN update directly to the residual.
+      \node[opcirc] (ffsum) at (17.75,-2.55) {$+$};
+      \draw[arr] (w2.south) -- node[right] {$y_{\text{ffn}}$} (ffsum.north);
+      \draw[sarr] (15.55,-2.55) |- (rn2.west);
+      \fill[Sapienza] (15.55,-2.55) circle (2pt);
+      \draw[arr] (19.95,-2.55) |- node[above,pos=0.75] {$h'$} (gate.west);
+      \fill[Ink] (19.95,-2.55) circle (2pt);
+    \fi
+
+    \node[below,font=\small,text=Secondary,inner sep=2pt] at (22.10, 1.18) {$h' = h + y_{\text{ffn}}$};
+    \draw[sarr] (gate.east) -- (mul.west);
+    \draw[sarr] (mul.east)  -- (plewo.west);
+    \draw[sarr] (plewo.south) -- node[right,font=\normalsize\bfseries,text=Sapienza,inner sep=3pt] {$y_{\text{ple}}$} (p_out.north);
+    \ifvoyager
+      \draw[sarr] (p_out.south) -- (b2.north);
+
+      % Sub-layer 2 Sinkhorn matrix M_{l,2} (2.40 x 2.40 aligned to 4 streams)
+      \fill[Paper] (20.05, -3.75) rectangle (22.45, -1.35);
+      \foreach \k in {1, 2, 3} {
+        \draw[Sapienza!24,line width=0.65pt] (20.05 + \k*0.60, -3.75) -- (20.05 + \k*0.60, -1.35);
+        \draw[Sapienza!24,line width=0.65pt] (20.05, -3.75 + \k*0.60) -- (22.45, -3.75 + \k*0.60);
+      }
+      \draw[Sapienza,line width=1.15pt] (20.05, -3.75) rectangle (22.45, -1.35);
+      \node[fill=Paper,inner sep=3pt,font=\Large,text=Sapienza] at (21.25, -2.55) {$M_{\ell,2}$};
+
+      % =========================================================
+      % FOUR PARALLEL RESIDUAL STREAMS + 4-STREAM FAN-IN & FAN-OUT
+      % =========================================================
+
+      % Individual per-stream residual (+) circles under b1 and b2 (diagonal staircase)
+      \foreach \i/\y/\dx in {1/-1.65/-0.54, 2/-2.25/-0.18, 3/-2.85/0.18, 4/-3.45/0.54} {
+        \node[streamplus] (s1p\i) at (12.50 + \dx, \y) {$+$};
+        \node[streamplus] (s2p\i) at (26.85 + \dx, \y) {$+$};
+      }
+
+      % Horizontal 4 parallel streams end-to-end
+      \foreach \i/\y in {1/-1.65, 2/-2.25, 3/-2.85, 4/-3.45} {
+        \draw[stream] (-0.20, \y) -- (5.55, \y);
+        \draw[stream] (7.95, \y) -- (s1p\i.west);
+        \draw[stream] (s1p\i.east) -- (20.05, \y);
+        \draw[stream] (22.45, \y) -- (s2p\i.west);
+        \draw[stream] (s2p\i.east) -- (28.05, \y);
+      }
+
+      % 4 DISTINCT parallel streams rising into a_{l,1}^T and a_{l,2}^T (rising diagonal taps)
+      \foreach \y/\dx in {-1.65/0.54, -2.25/0.18, -2.85/-0.18, -3.45/-0.54} {
+        \draw[sbus] (1.00 + \dx, \y) -- (1.00 + \dx, -0.83);
+        \fill[Sapienza] (1.00 + \dx, \y) circle (2.0pt);
+        \draw[sbus] (15.55 + \dx, \y) -- (15.55 + \dx, -0.83);
+        \fill[Sapienza] (15.55 + \dx, \y) circle (2.0pt);
+      }
+
+      % 4 DISTINCT parallel streams exiting b_{l,1} and b_{l,2} into the 4 per-stream (+) circles
+      \foreach \i/\dx in {1/-0.54, 2/-0.18, 3/0.18, 4/0.54} {
+        \draw[sbus] (12.50 + \dx, -0.83) -- (s1p\i.north);
+        \draw[sbus] (26.85 + \dx, -0.83) -- (s2p\i.north);
+      }
+
+      % Stream input / intermediate / output labels cleanly inside outer frame
+      \node[anchor=east,align=right,font=\large,text=Ink,inner sep=0pt]
+        at (-0.36, -2.55) {\textbf{4 streams}\\[2pt]$X_\ell$\\[1pt]{\normalsize\color{Ink}$\mathbb{R}^{4\times 768}$}};
+      \node[font=\large,text=Ink,inner sep=0pt] at (14.05, -1.16) {$X'_\ell$};
+      \node[anchor=west,font=\large,text=Ink,inner sep=0pt] at (28.18, -2.55) {$X_{\ell+1}$};
+    \else
+      % One stream, with independent attention, FFN and PLE residual sums.
+      \node[opcirc] (attsum) at (12.50,-2.55) {$+$};
+      \draw[sarr] (1,-2.55) -- (rn1.south);
+      \draw[sarr] (wo.south) -- (attsum.north);
+      \draw[stream] (-0.20,-2.55) -- (attsum.west);
+      \fill[Sapienza] (1,-2.55) circle (2pt);
+      \draw[stream] (attsum.east) -- node[above,pos=0.3] {$h$} (ffsum.west);
+      \draw[stream] (ffsum.east) -- node[above] {$h'$} (p_out.west);
+      \draw[stream] (p_out.east) -- (28.05,-2.55);
+      \node[anchor=east,align=right,font=\large,inner sep=0pt]
+        at (-0.36,-2.55) {\textbf{1 stream}\\[2pt]$x_\ell$\\[1pt]{\normalsize$\mathbb{R}^{640}$}};
+      \node[anchor=west,font=\large,inner sep=0pt] at (28.18,-2.55) {$x_{\ell+1}$};
+    \fi
+
+    % =========================================================
+    % Full decoder
+    % =========================================================
+    \node[anchor=west,font=\Large\bfseries,text=Ink,inner sep=0pt]
+      at (5.50, 7.62) {\layercount\ Transformer Layers};
+
+    \draw[Sapienza,fill=Sapienza!10,line width=0.95pt]
+      (12.25, 7.40) rectangle (12.77, 7.84);
+    \node[font=\small\bfseries,text=Sapienza] at (12.51, 7.62) {G};
+    \node[anchor=west,font=\large,text=Ink,inner sep=0pt]
+      at (12.92, 7.62) {Global, NoPE (\globalcount)};
+
+    \draw[Ink,fill=Paper,line width=0.95pt]
+      (16.85, 7.40) rectangle (17.37, 7.84);
+    \node[font=\small,text=Ink] at (17.11, 7.62) {L};
+    \node[anchor=west,font=\large,text=Ink,inner sep=0pt]
+      at (17.52, 7.62) {Local, RoPE $w{=}256$ (\localcount)};
+
+    % Token embeddings
+    \node[mblk,minimum width=1.95cm,anchor=east] (emb)
+      at (4.55, 6.48) {Emb\\[-1pt]{\normalsize $d{=}\modelwidth$}};
+    \node[anchor=east,font=\large,text=Ink,inner sep=0pt] (tok)
+      at (1.95, 6.48) {Tokens};
+    \draw[arr] (tok.east) ++(0.10, 0) -- (emb.west);
+
+    \ifvoyager
+      \draw[Ink,line width=1.05pt] (emb.east) -- (5.05, 6.48);
+      \draw[Ink,line width=1.05pt] (5.05, 6.78) -- (5.05, 6.18);
+      \node[font=\normalsize,text=Ink] at (5.05, 7.06) {$\times 4$};
+
+      \foreach \y in {6.78, 6.58, 6.38, 6.18} {
+        \draw[Ink,line width=0.78pt] (5.05, \y) -- (21.55, \y);
+      }
+    \else
+      \draw[Ink,line width=1.05pt] (emb.east) -- (21.55,6.48);
+    \fi
+
+    % Global layers 1, 2, 6, 10, 14, 18, plus layer 20 in Voyager.
+    \foreach \idx in {1,...,\layercount} {
+      \pgfmathsetmacro{\dx}{(\idx-1)*\layerstep}
+      \pgfmathtruncatemacro{\isg}{(\idx==1)|| (mod(\idx,4)==2)||(\idx==20)}
+
+      \ifnum\isg=1
+        \draw[Sapienza,fill=Sapienza!10,line width=0.98pt]
+          (5.50 + \dx, 5.88) rectangle (5.50 + \dx + 0.64, 7.08);
+        \node[font=\large\bfseries,text=Sapienza]
+          at (5.50 + \dx + 0.32, 6.48) {G};
+      \else
+        \draw[Ink,fill=Paper,line width=0.95pt]
+          (5.50 + \dx, 5.88) rectangle (5.50 + \dx + 0.64, 7.08);
+        \node[font=\large,text=Ink]
+          at (5.50 + \dx + 0.32, 6.48) {L};
+      \fi
+    }
+
+    \ifvoyager
+      % Collapse 4 -> 1 (mean) -> Tied LM Head -> Logits
+      \draw[Ink,line width=1.05pt] (21.55, 6.78) -- (21.55, 6.18);
+      \node[font=\normalsize,text=Ink] at (21.55, 7.06) {mean};
+    \fi
+
+    \node[mblk,minimum width=2.40cm,anchor=west] (head)
+      at (22.05, 6.48) {LM Head\\[-1pt]{\normalsize Norm + tied}};
+    \draw[arr] (21.55, 6.48) -- (head.west);
+    \node[anchor=west,font=\large,text=Ink,inner sep=0pt] (log)
+      at (25.15, 6.48) {Logits};
+    \draw[arr] (head.east) -- ($(log.west) - (0.08, 0)$);
+
+    % Subtle zoom lines from layer 10 (index 9) down to full-width layer box
+    \draw[Inactive,dashed,line width=0.85pt]
+      (5.50 + 9*\layerstep, 5.88) -- (-2.65, 5.55);
+    \draw[Inactive,dashed,line width=0.85pt]
+      (5.50 + 9*\layerstep + 0.64, 5.88) -- (29.20, 5.55);
+  \end{tikzpicture}%
+  }%
+  }%
+}
+
+\begin{frame}[c]{Final Architecture Comparison : Voyager}
+  \centering
+  \normalsize
+  \renewcommand{\arraystretch}{1.26}
+  \begin{tabular}{@{}l@{\qquad\quad}r@{\qquad\quad}r@{}}
+    \toprule
+    & \textbf{Baseline} & \textbf{Voyager} \\
+    \midrule
+    Layers (Global / Local) & 18 (6G / 12L) & \textbf{20 (7G / 13L)} \\
+    Hidden dimension        & 640           & \textbf{768} \\
+    Attention (GQA)         & 8 Q / 2 KV    & \textbf{12 Q / 4 KV} \\
+    FFN dimension           & 3072          & \textbf{2928} \\
+    PLE dimension           & 64            & \textbf{16} \\
+    Residual streams        & 1             & \textbf{4 (mHC)} \\
+    Peak learning rate      & 1.0$\times$   & \textbf{2.5$\times$} \\
+    Parameters              & 146.50M       & \textbf{160.80M} \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+
+\begin{frame}[c]{3B Validation Results}
+  \centering
+  \vspace{-1.5mm}
+  \includegraphics[width=0.98\textwidth,height=0.65\textheight,keepaspectratio]{slide_images/light_png/07_curves_3b_real.png}\par
+  \vspace{2mm}
+  {\footnotesize\color{Ink}\textbf{Active time (1$\times$ 3090):} Baseline~10.58\,h \,$\cdot$\, Webb~ISO~11.35\,h \,$\cdot$\, Webb~12.04\,h \,$\cdot$\, Voyager~19.16\,h}\par
+\end{frame}
+
+
+\begin{frame}[c]{Zero-Shot Benchmarks}
+  \centering
+  \normalsize
+  \renewcommand{\arraystretch}{1.34}
+  \begin{tabular}{@{}l@{\qquad}r@{\qquad}r@{\qquad}r@{\qquad}r@{}}
+    \toprule
+    \textbf{Benchmark} & \textbf{Baseline} & \textbf{Webb} & \textbf{Voyager} & \textbf{$\Delta$ vs. Base (pp)} \\
+    \midrule
+    HellaSwag {\scriptsize(\texttt{acc\_norm})}     & 32.60\% & 34.39\% & \textbf{36.27\%} & \textcolor{Sapienza}{\textbf{$+$3.66}} \\
+    PIQA {\scriptsize(\texttt{acc})}                & 64.85\% & 64.58\% & \textbf{66.49\%} & \textcolor{Sapienza}{\textbf{$+$1.63}} \\
+    ARC-Easy {\scriptsize(\texttt{acc})}            & 54.63\% & 54.25\% & \textbf{57.95\%} & \textcolor{Sapienza}{\textbf{$+$3.32}} \\
+    ARC-Challenge {\scriptsize(\texttt{acc\_norm})} & 26.37\% & 25.85\% & \textbf{27.73\%} & \textcolor{Sapienza}{\textbf{$+$1.37}} \\
+    \midrule
+    \textbf{Macro Average}                          & 44.61\% & 44.77\% & \textbf{47.11\%} & \textcolor{Sapienza}{\textbf{$+$2.50}} \\
+    \bottomrule
+  \end{tabular}
+
+\end{frame}
+
+\begin{frame}[c]{Recap : Baseline Architecture}
+  \centering
+  \vspace{-2.5mm}
+  \voyagerfalse
+  \ArchitectureDiagram
+\end{frame}
+
+\begin{frame}[plain,c,noframenumbering]
+  \centering
+  \vspace*{-0.6mm}
+  {\LARGE\bfseries\boldmath\color{Sapienza} Thank you for your
+    $\displaystyle\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V$\par}
+  \vspace{2.5mm}
+  \voyagertrue
+  \ArchitectureDiagram
+  \par\vspace*{3.3mm}
+\end{frame}
+
+\end{document}
