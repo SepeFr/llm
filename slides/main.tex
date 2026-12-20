@@ -336,7 +336,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}[c]{Building Our First Candidate: Webb}
+\begin{frame}[c]{Building Our First Candidate: Hubble}
   \centering
   \begin{tikzpicture}[
     blk/.style={
@@ -354,7 +354,7 @@
     arr/.style={->,>=stealth,draw=Ink,line width=0.8pt},
     sarr/.style={->,>=stealth,draw=Sapienza,line width=0.85pt}
   ]
-    % --- Left: three items with 3 arrows -> Webb ---
+    % --- Left: three items with 3 arrows -> Hubble ---
     \node[anchor=east,font=\normalsize,text=Ink] at (3.02,  0.68) {2.0$\times$ learning rate};
     \node[anchor=east,font=\normalsize,text=Ink] at (3.02,  0.00) {$x_0$ residual};
     \node[anchor=east,font=\normalsize,text=Ink] at (3.02, -0.68) {Wider FFN};
@@ -368,11 +368,11 @@
       font=\normalsize\bfseries,
       minimum width=1.45cm,
       minimum height=0.82cm
-    ] (webb) at (4.95, 0.00) {Webb};
+    ] (hubble) at (4.95, 0.00) {Hubble};
 
     \draw[Ink,line width=0.8pt] (3.16,  0.68) -| (3.68, 0.00);
     \draw[Ink,line width=0.8pt] (3.16, -0.68) -| (3.68, 0.00);
-    \draw[arr]                  (3.16,  0.00) -- (webb.west);
+    \draw[arr]                  (3.16,  0.00) -- (hubble.west);
 
     % Divider
     \draw[Inactive,dashed,line width=0.6pt] (6.15, 1.15) -- (6.15, -1.15);
@@ -405,8 +405,8 @@
     \textbf{Model} & \textbf{Parameters} & \textbf{$\Delta$ 3B CE (nats)} \\
     \midrule
     Baseline        & 146.50M       & --- \\
-    Webb ISO        & 146.50M ($+$36) & $-$0.0296 \\
-    \textbf{Webb}   & \textbf{160.87M} & \textbf{$-$0.0520} \\
+    Hubble ISO        & 146.50M ($+$36) & $-$0.0296 \\
+    \textbf{Hubble}   & \textbf{160.87M} & \textbf{$-$0.0520} \\
     \bottomrule
   \end{tabular}
 \end{frame}
@@ -418,7 +418,7 @@
     seg/.style={draw=Ink,fill=Paper,line width=0.8pt},
     lbl/.style={align=center,font=\footnotesize,text=Ink}
   ]
-    % --- Top bar: Webb (PLE 64, 160.87M params) ---
+    % --- Top bar: Hubble (PLE 64, 160.87M params) ---
     \draw[draw=Sapienza,fill=Paper,line width=0.95pt] (0.00, 0.00) rectangle (3.38, 0.92);
     \draw[seg] (3.38, 0.00) rectangle (5.15, 0.92);
     \draw[seg] (5.15, 0.00) rectangle (6.40, 0.92);
@@ -500,20 +500,24 @@
       {$d_{\text{model}}$: $640 \to \textcolor{Sapienza}{\mathbf{768}}$\\[-1pt]{\scriptsize GQA $8/2 \to \textcolor{Sapienza}{\mathbf{12/4}}$}};
   \end{tikzpicture}
 
-  \vspace{4.5mm}
+  \vspace{2mm}
 
   \normalsize
-  \renewcommand{\arraystretch}{1.28}
+  \renewcommand{\arraystretch}{1.15}
   \begin{tabular}{@{}l@{\qquad}r@{\qquad}r@{}}
     \toprule
-    \textbf{Configuration (PLE 32 vs. Webb)} & \textbf{Params} & \textbf{$\Delta$ 300M CE (nats)} \\
+    \textbf{Configuration (PLE 32 vs. Hubble)} & \textbf{Params} & \textbf{$\Delta$ 300M CE (nats)} \\
     \midrule
-    Webb (PLE 64)                      & 160.87M & --- \\
+    Hubble (PLE 64)                      & 160.87M & --- \\
     Wider FFN                          & 160.80M & $-$0.0025 \\
     Deeper Transformer (22 layers)     & 160.78M & $-$0.0140 \\
     \textbf{Wider Transformer ($d{=}768$, GQA 12/4)} & \textbf{160.87M} & \textbf{$-$0.0289} \\
     \bottomrule
   \end{tabular}
+
+  \vspace{3mm}
+  {\small\color{Ink} Final choice after further pilots:
+    \textcolor{Sapienza}{20 layers, $d_{\text{model}}{=}768$, PLE 16}}
 \end{frame}
 
 
@@ -716,10 +720,10 @@
   \end{tikzpicture}
 \end{frame}
 
-% Shared layout for the baseline recap and Voyager closing slide.
-\newif\ifvoyager
+% Shared layout for the baseline recap and Webb closing slide.
+\newif\ifwebb
 \newcommand{\ArchitectureDiagram}{%
-  \ifvoyager
+  \ifwebb
     \def\modelwidth{768}\def\ffwidth{2928}\def\plewidth{16}%
     \def\qheads{12}\def\kvheads{4}%
     \def\layercount{20}\def\globalcount{7}\def\localcount{13}\def\layerstep{0.785}%
@@ -843,7 +847,7 @@
     % 1. ATTENTION SUB-LAYER (x = 0.22 .. 13.28)
     % =========================================================
 
-    \ifvoyager
+    \ifwebb
       % Read / Write mHC blocks above the 4-stream buses
       \node[sblk] (a1) at (1.00, -0.45) {$a_{\ell,1}^\top$};
       \node[sblk] (b1) at (12.50, -0.45) {$b_{\ell,1}$};
@@ -876,7 +880,7 @@
     \node[blk,minimum width=1.24cm,minimum height=0.92cm] (wo) at (12.50, 1.60) {$W_O$};
 
     % Attention internal wiring
-    \ifvoyager
+    \ifwebb
       \draw[sarr] (a1.north) -- (rn1.south);
     \fi
 
@@ -906,7 +910,7 @@
 
     % GQA -> W_O -> b1
     \draw[arr]  (gqa.east) -- (wo.west);
-    \ifvoyager
+    \ifwebb
       \draw[sarr] (wo.south) -- (b1.north);
 
       % Sub-layer 1 Sinkhorn matrix M_{l,1} (2.40 x 2.40 aligned to 4 streams)
@@ -923,7 +927,7 @@
     % 2. FFN + GATED PLE SUB-LAYER (x = 14.80 .. 28.40)
     % =========================================================
 
-    \ifvoyager
+    \ifwebb
       % Read / Write mHC blocks above the 4-stream buses
       \node[sblk] (a2) at (15.55, -0.45) {$a_{\ell,2}^\top$};
       \node[sblk] (b2) at (26.85, -0.45) {$b_{\ell,2}$};
@@ -941,7 +945,7 @@
     \draw[arr] (relu2.south) -- (w2.north);
 
     % Gated PLE components (left-to-right at y = 1.62)
-    \ifvoyager
+    \ifwebb
       \node[opcirc] (p_hy) at (19.95, 1.62) {$+$};
     \fi
     \node[blk,draw=Sapienza,text=Sapienza,minimum width=2.45cm,minimum height=0.80cm] (gate)
@@ -950,7 +954,7 @@
     \node[blk,draw=Sapienza,text=Sapienza,minimum width=1.84cm,minimum height=0.84cm] (plewo)
       at (26.85, 1.62) {$W_o \to$\\[-1pt]Norm};
 
-    \ifvoyager
+    \ifwebb
       % Combine y_ffn + y_ple cleanly above b2
       \node[opcirc] (p_out) at (26.85, 0.34) {$+$};
     \else
@@ -996,7 +1000,7 @@
     \draw[sarr] (plenorm.south) -- (mul.north);
 
     % Sub-layer 2 wiring (zero crossings, crisp Ink labels)
-    \ifvoyager
+    \ifwebb
       \draw[sarr] (a2.north) |- (rn2.west);
       \coordinate (tap_h) at (15.55, 3.22);
       \fill[Sapienza] (tap_h) circle (1.9pt);
@@ -1025,7 +1029,7 @@
     \draw[sarr] (gate.east) -- (mul.west);
     \draw[sarr] (mul.east)  -- (plewo.west);
     \draw[sarr] (plewo.south) -- node[right,font=\normalsize\bfseries,text=Sapienza,inner sep=3pt] {$y_{\text{ple}}$} (p_out.north);
-    \ifvoyager
+    \ifwebb
       \draw[sarr] (p_out.south) -- (b2.north);
 
       % Sub-layer 2 Sinkhorn matrix M_{l,2} (2.40 x 2.40 aligned to 4 streams)
@@ -1115,7 +1119,7 @@
       at (1.95, 6.48) {Tokens};
     \draw[arr] (tok.east) ++(0.10, 0) -- (emb.west);
 
-    \ifvoyager
+    \ifwebb
       \draw[Ink,line width=1.05pt] (emb.east) -- (5.05, 6.48);
       \draw[Ink,line width=1.05pt] (5.05, 6.78) -- (5.05, 6.18);
       \node[font=\normalsize,text=Ink] at (5.05, 7.06) {$\times 4$};
@@ -1127,7 +1131,7 @@
       \draw[Ink,line width=1.05pt] (emb.east) -- (21.55,6.48);
     \fi
 
-    % Global layers 1, 2, 6, 10, 14, 18, plus layer 20 in Voyager.
+    % Global layers 1, 2, 6, 10, 14, 18, plus layer 20 in Webb.
     \foreach \idx in {1,...,\layercount} {
       \pgfmathsetmacro{\dx}{(\idx-1)*\layerstep}
       \pgfmathtruncatemacro{\isg}{(\idx==1)|| (mod(\idx,4)==2)||(\idx==20)}
@@ -1145,7 +1149,7 @@
       \fi
     }
 
-    \ifvoyager
+    \ifwebb
       % Collapse 4 -> 1 (mean) -> Tied LM Head -> Logits
       \draw[Ink,line width=1.05pt] (21.55, 6.78) -- (21.55, 6.18);
       \node[font=\normalsize,text=Ink] at (21.55, 7.06) {mean};
@@ -1168,13 +1172,13 @@
   }%
 }
 
-\begin{frame}[c]{Final Architecture Comparison : Voyager}
+\begin{frame}[c]{Final Architecture Comparison : Webb}
   \centering
   \normalsize
   \renewcommand{\arraystretch}{1.26}
   \begin{tabular}{@{}l@{\qquad\quad}r@{\qquad\quad}r@{}}
     \toprule
-    & \textbf{Baseline} & \textbf{Voyager} \\
+    & \textbf{Baseline} & \textbf{Webb} \\
     \midrule
     Layers (Global / Local) & 18 (6G / 12L) & \textbf{20 (7G / 13L)} \\
     Hidden dimension        & 640           & \textbf{768} \\
@@ -1194,7 +1198,7 @@
   \vspace{-1.5mm}
   \includegraphics[width=0.98\textwidth,height=0.65\textheight,keepaspectratio]{slide_images/light_png/07_curves_3b_real.png}\par
   \vspace{2mm}
-  {\footnotesize\color{Ink}\textbf{Active time (1$\times$ 3090):} Baseline~10.58\,h \,$\cdot$\, Webb~ISO~11.35\,h \,$\cdot$\, Webb~12.04\,h \,$\cdot$\, Voyager~19.16\,h}\par
+  {\footnotesize\color{Ink}\textbf{Active time (1$\times$ 3090):} Baseline~10.58\,h \,$\cdot$\, Hubble~ISO~11.35\,h \,$\cdot$\, Hubble~12.04\,h \,$\cdot$\, Webb~19.16\,h}\par
 \end{frame}
 
 
@@ -1204,7 +1208,7 @@
   \renewcommand{\arraystretch}{1.34}
   \begin{tabular}{@{}l@{\qquad}r@{\qquad}r@{\qquad}r@{\qquad}r@{}}
     \toprule
-    \textbf{Benchmark} & \textbf{Baseline} & \textbf{Webb} & \textbf{Voyager} & \textbf{$\Delta$ vs. Base (pp)} \\
+    \textbf{Benchmark} & \textbf{Baseline} & \textbf{Hubble} & \textbf{Webb} & \textbf{$\Delta$ vs. Base (pp)} \\
     \midrule
     HellaSwag {\scriptsize(\texttt{acc\_norm})}     & 32.60\% & 34.39\% & \textbf{36.27\%} & \textcolor{Sapienza}{\textbf{$+$3.66}} \\
     PIQA {\scriptsize(\texttt{acc})}                & 64.85\% & 64.58\% & \textbf{66.49\%} & \textcolor{Sapienza}{\textbf{$+$1.63}} \\
@@ -1220,7 +1224,7 @@
 \begin{frame}[c]{Recap : Baseline Architecture}
   \centering
   \vspace{-2.5mm}
-  \voyagerfalse
+  \webbfalse
   \ArchitectureDiagram
 \end{frame}
 
@@ -1230,7 +1234,7 @@
   {\LARGE\bfseries\boldmath\color{Sapienza} Thank you for your
     $\displaystyle\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V$\par}
   \vspace{2.5mm}
-  \voyagertrue
+  \webbtrue
   \ArchitectureDiagram
   \par\vspace*{3.3mm}
 \end{frame}

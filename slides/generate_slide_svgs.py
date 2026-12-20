@@ -593,9 +593,9 @@ def make_07_curves_3b_real(p: dict[str, str]) -> str:
     # Real curves
     specs = [
         ("baseline",    p["muted"],  2.6, "Baseline  3.0082",  -12),
-        ("v5_iso",      p["blue"],   2.8, "Webb ISO  2.9787", -1),
-        ("v5_combined", p["purple"], 2.8, "Webb  2.9562", 11),
-        ("v8",          p["gold"],   4.0, "Voyager  2.8903", 5),
+        ("v5_iso",      p["blue"],   2.8, "Hubble ISO  2.9787", -1),
+        ("v5_combined", p["purple"], 2.8, "Hubble  2.9562", 11),
+        ("v8",          p["gold"],   4.0, "Webb  2.8903", 5),
     ]
     for key, col, sw, lbl, dy in specs:
         pts = [(sx(tok / 1e9), sy(ce)) for _, tok, ce in DATA[key] if tok / 1e9 >= tmin]
