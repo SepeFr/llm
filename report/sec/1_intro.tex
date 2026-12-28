@@ -1,0 +1,6 @@
+\section{Introduction}
+\label{sec:intro}
+
+In MiniPLE Track~A, the goal is to lower validation cross-entropy (CE) at a fixed training budget. Every model trains from random weights on the same 3B tokens of the Ultra-FineWeb corpus, and is scored by next-token CE on a frozen validation set with a fixed tokenizer. Architecture, embeddings, optimizer, and learning-rate (LR) schedule may change, provided the model stays within $\pm10\%$ of the $146.50$M baseline, which ends at $3.0082$ CE.
+
+Since a full run takes $10$ to $20$ hours on one RTX~3090, we screened most ideas on $300$M-token pilots. A pilot is not a 3B run cut short: it runs the full Warmup--Stable--Decay (WSD) schedule~\cite{hu2024minicpm,hagele2024scaling} at smaller scale, with linear cooldown to zero. Each pilot varies one factor against a named control, and we adopt a change as the next control only if it cuts CE by at least $5$ millinats (mN, $10^{-3}$ nats). Section~\ref{sec:approaches} covers the experiments leading to our final model, Webb; Section~\ref{sec:results} reports the 3B runs.

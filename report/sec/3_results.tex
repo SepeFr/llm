@@ -1,0 +1,63 @@
+\section{Results \& Discussion}
+\label{sec:results}
+
+Tables~\ref{tab:arch}--\ref{tab:results_3b} and Figure~\ref{fig:curves} summarize the 3B runs.
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3.2pt}
+  \caption{Architectural comparison between Baseline and Webb.}
+  \label{tab:arch}
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    \textbf{Component} & \textbf{Baseline} & \textbf{Webb} \\
+    \midrule
+    Layers (Global / Local) & 18 (6G / 12L) & \textbf{20 (7G / 13L)} \\
+    Hidden / FFN width      & 640 / 3072    & \textbf{768 / 2928} \\
+    Attention (GQA)         & 8 Q / 2 KV    & \textbf{12 Q / 4 KV} \\
+    PLE dimension           & 64            & \textbf{16} \\
+    Residual streams        & 1             & \textbf{4 (mHC, no $x_0$)} \\
+    Peak LR (AdamW / Muon)  & 6e-4 / 8e-4   & \textbf{1.5e-3 / 2.0e-3} \\
+    Parameters              & 146.50M       & \textbf{160.80M} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/curves_3b.png}
+  \caption{Validation CE over 3B tokens (cooldown shaded). Webb reaches the baseline's final CE $501$M tokens ($16.7\%$) early.}
+  \label{fig:curves}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{2.3pt}
+  \caption{3B results and zero-shot benchmark accuracy (\%).}
+  \label{tab:results_3b}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{Metric} & \textbf{Base} & \textbf{Hubble ISO} & \textbf{Hubble} & \textbf{Webb} \\
+    \midrule
+    Val CE (nats $\downarrow$)       & 3.0082 & 2.9787 & 2.9562 & \textbf{2.8903} \\
+    Perplexity ($\downarrow$)        & 20.25  & 19.66  & 19.22  & \textbf{18.00} \\
+    Active 3090 Time (h)             & 10.58  & 11.35  & 12.04  & 19.16 \\
+    \midrule
+    HellaSwag {\scriptsize\texttt{acc\_norm}}~\cite{zellers2019hellaswag} & 32.60 & 33.89 & 34.39 & \textbf{36.27} \\
+    PIQA {\scriptsize\texttt{acc}}~\cite{bisk2020piqa}                    & 64.85 & 64.20 & 64.58 & \textbf{66.49} \\
+    ARC-Easy {\scriptsize\texttt{acc}}~\cite{clark2018arc}                & 54.63 & 54.67 & 54.25 & \textbf{57.95} \\
+    ARC-Chal. {\scriptsize\texttt{acc\_norm}}~\cite{clark2018arc}         & 26.37 & 25.77 & 25.85 & \textbf{27.73} \\
+    \textbf{Macro Avg (\%)}          & 44.61  & 44.63  & 44.77  & \textbf{47.11} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{Validation and benchmarks.} Webb ends at $2.8903$ CE vs.\ $3.0082$ for the baseline, $117.9$~mN lower ($-11.1\%$ perplexity), beating Hubble by $65.9$~mN at matched size. Its curve stays below the other runs throughout and reaches the baseline's final CE $501$M tokens ($16.7\%$ of the budget) early. On zero-shot tasks, Hubble ISO and Hubble stay near the $44.61\%$ baseline macro average, while Webb leads all four tasks at $47.11\%$. Two-sided Wald tests show significant gains over the baseline on HellaSwag ($+3.66$~pp, $p{=}4.5{\times}10^{-8}$) and ARC-Easy ($+3.32$~pp, $p{=}0.021$); the PIQA and ARC-Challenge gaps are not significant.
+
+\textbf{Pilots vs.\ 3B.} Pilots predicted the 3B ranking but not the gain sizes. From baseline to Webb, cumulative pilot gains were about $190$~mN vs.\ $118$~mN at 3B, while the FFN-widening gain (Hubble over Hubble ISO) grew from $14.1$ to $22.5$~mN. Hubble ISO shows why every pilot must include the cooldown. At the end of the constant-LR stage it trailed the baseline by $3.2$~mN, so judging it there would have rejected it; the cooldown alone gained $32.8$~mN on the baseline, leaving it $29.6$~mN ahead. A higher LR makes the plateau noisier, so gains appear only in decay.
+
+\textbf{Cost and limitations.} The main cost is runtime: Webb took $19.16$ active hours vs.\ $12.04$ for Hubble, mostly from memory traffic on four residual copies, even after fused Triton kernels made it $2.46\times$ faster. Mid-run, Sinkhorn underflowed in FP32, so we switched to a log-domain version and resumed from the last checkpoint. Each configuration was trained once at 3B, and Webb's $65.9$~mN gain over Hubble cannot be split among its several changes.
+
+\textbf{Conclusion.} Raising the LR, moving parameters from the PLE into a wider backbone, and adding four mHC streams cut 3B CE by $118$~mN and raise macro accuracy by $2.5$~pp.

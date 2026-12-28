@@ -1,0 +1,49 @@
+% Template modified from CVPR 2026 Paper Template; see https://github.com/cvpr-org/author-kit
+
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+
+\usepackage{cvpr}
+
+% Import additional packages in the preamble file, before hyperref
+\input{preamble}
+
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{4pt plus 1pt minus 1pt}
+\setlength{\intextsep}{4pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{1pt}
+
+\title{\vspace*{-1.75cm}\Large\textbf{MiniPLE Track A: Lowering Cross-Entropy at Equal Tokens via\\Parameter Reallocation and Manifold-Constrained Hyper-Connections}\vspace*{-0.35cm}}
+
+\author{Leonardo Premutico \quad Elisa Meloni \quad Francesco Sepe \quad Charlotte Carretta\\[-0.2ex]
+{\small Sapienza University of Rome}\vspace{-0.55cm}}
+
+\begin{document}
+\raggedbottom
+
+\maketitle
+\pagestyle{empty}
+\thispagestyle{empty}
+
+\input{sec/1_intro}
+\input{sec/2_approaches}
+\input{sec/3_results}
+
+\clearpage
+\onecolumn
+{
+    \normalsize
+    \setlength{\bibsep}{2pt plus 0.4ex}
+    \bibliographystyle{unsrt}
+    \bibliography{main}
+}
+
+\end{document}

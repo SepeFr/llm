@@ -1,0 +1,85 @@
+%% This file contains a number of tweaks that are typically applied to the main document.
+%% They are not enabled by default, but can be enabled by uncommenting the relevant lines.
+
+%%
+%% Inline annotations; for predefined colors, refer to "dvipsnames" in the xcolor package:
+%% https://tinyurl.com/overleaf-colors
+%%
+\newcommand{\red}[1]{{\color{red}#1}}
+\newcommand{\todo}[1]{{\color{red}#1}}
+\newcommand{\TODO}[1]{\textbf{\color{red}[TODO: #1]}}
+%%
+%% disable for camera ready / submission by uncommenting these lines  
+%%
+% \renewcommand{\TODO}[1]{}
+% \renewcommand{\todo}[1]{#1}
+
+%%
+%% work harder in optimizing text layout. Typically shrinks text by 1/6 of page, enable
+%% it at the very end of the writing process, when you are just above the page limit
+%%
+\usepackage{microtype}
+
+% Place footnotes below each column without reserving space in the text area.
+\makeatletter
+\newbox\marginfootnotes
+\newskip\marginfootnoteskip
+\marginfootnoteskip=\skip\footins
+\count\footins=0
+\skip\footins=0pt
+\AddToHook{cmd/@makecol/before}{%
+  \setbox\marginfootnotes=\box\footins
+}
+\AddToHook{cmd/@makecol/after}{%
+  \ifvoid\marginfootnotes\else
+    \setbox\@outputbox=\vbox{%
+      \unvbox\@outputbox
+      \nointerlineskip
+      \vbox to 0pt{%
+        \vskip\marginfootnoteskip
+        \footnoterule
+        \unvbox\marginfootnotes
+        \vss
+      }%
+    }%
+  \fi
+}
+\makeatother
+
+% Tighten heading padding while retaining the template's typography.
+\makeatletter
+\def\cvprsection{\@startsection{section}{1}{\z@}
+  {-8.75pt plus -1pt minus -1pt}{6.75pt}{\large\bf}}
+\def\cvprsubsection{\@startsection{subsection}{2}{\z@}
+  {-7.75pt plus -1pt minus -1pt}{5.75pt}{\elvbf}}
+\makeatother
+
+%%
+%% fine-tune paragraph spacing
+%%
+% \renewcommand{\paragraph}[1]{\vspace{.5em}\noindent\textbf{#1.}}
+
+%%
+%% globally adjusts space between figure and caption
+%%
+% \setlength{\abovecaptionskip}{.5em}
+
+
+%%
+%% Allows "the use of \paper to refer to the project name"
+%% with automatic management of space at the end of the word
+%%
+% \usepackage{xspace}
+% \newcommand{\paper}{ProjectName\xspace}
+
+%%
+%% Commonly used math definitions
+%%
+% \DeclareMathOperator*{\argmin}{arg\,min}
+% \DeclareMathOperator*{\argmax}{arg\,max}
+
+%%
+%% Tigthen underline
+%%
+% \usepackage{soul}
+% \setuldepth{foobar}
