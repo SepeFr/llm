@@ -2,7 +2,7 @@
 
 > **Budget:** `300,154,880` targets (`1,832 × 163,840`, `seed = 1337`, random init) · **Control:** Stock MiniPLE (`146,496,016` params, `144` learned attention sinks, `1.0×` LR) → `3.506998` CE · **Outcome:** Falsified (`2B` iso-param `+9.2 mN`, `2A` full-MLP `+0.6 mN`) · **Decision:** Keep native attention sinks; test higher peak LR in [Experiment 1B](../esperimento_1b/README.md).
 
-![Experiment 1 — 300M Pilot Validation Comparison](results/v2_pilots_comparison.png)
+![Experiment 1 Summary — Final Val CE Δ and Trajectory](results/exp1_summary.png)
 
 ---
 

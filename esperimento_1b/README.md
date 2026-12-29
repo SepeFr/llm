@@ -2,6 +2,8 @@
 
 > **Budget:** `300,154,880` targets (`1,832 × 163,840`, `seed = 1337`, random init) · **Control:** `v2_control` (`1.0×` LR = `6e-4 / 8e-4`) → `3.506998` CE · **Best:** `v3_lr15x_control` (`1.5×` LR = `9e-4 / 1.2e-3`, `0` extra params) → **`3.445494` CE (`−61.5 mN`)** · **Decision:** Promote `1.5×` LR as the new working baseline; reject `G1-2A`.
 
+![Experiment 1B Summary — Final Val CE Δ and Trajectory](results/exp1b_summary.png)
+
 ---
 
 ## 1. Question & Hypothesis

@@ -3,6 +3,7 @@
 > **Budget:** Exact `2,999,910,400` predicted next-token targets (`18,310 × 163,840`, `seed = 1337`, random init, `1× RTX 3090 24 GB`, `BF16 + FA2 + Liger`, `6/6` canonical data hashes OK, `0` skipped steps) · **Target:** Frozen `val_l2` CE `≤ 3.008244` · **Flagship Result (`Webb`):** **`2.890307` CE (`−117.9 mN`, `PPL 18.00`, `+2.50 pp` macro 4-task accuracy)**.
 > **Full Reports:** Extended technical report ([`REPORT.md`](REPORT.md)) · Final 2-page CVPR report ([`report/main.pdf`](../report/main.pdf)).
 
+![Final 3B Summary — Val CE Δ and Trajectory vs Baseline 3B](results/final_3b_summary.png)
 ![3B Validation CE Curves — Baseline vs Hubble ISO vs Hubble vs Webb](../report/figures/curves_3b.png)
 
 ---

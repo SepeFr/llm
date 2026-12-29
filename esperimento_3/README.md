@@ -2,6 +2,8 @@
 
 > **Budget:** `300,154,880` targets (`1,832 × 163,840`, `seed = 1337`, random init) · **Control:** `v5_combined` (`Hubble`) → `3.390537` CE · **Outcome:** All 4 candidates stayed within `[−1.1, +0.5] mN` (below the `−5 mN` promotion threshold) · **Decision:** Reject both families; diagnose parameter allocation bottleneck in [Experiment 4](../esperimento_4/README.md).
 
+![Experiment 3 Summary — Final Val CE Δ and Trajectory](results/exp3_summary.png)
+
 ---
 
 ## 1. Question & Hypothesis

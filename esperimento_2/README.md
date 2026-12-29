@@ -2,7 +2,7 @@
 
 > **Budget:** `300,154,880` targets (`1,832 × 163,840`, `seed = 1337`, random init) · **Control:** `v3_lr15x_control` (`1.5×` LR) → `3.445494` CE · **Phase A:** 8 isolated pilots across 4 orthogonal families (`−5 mN` promotion threshold) · **Phase B (`v5_combined` / Hubble):** **`3.390537` CE (`−55.0 mN` vs `1.5×` ctrl, `−116.5 mN` vs `1.0×` ctrl)** · **Decision:** Promote `v5_combined` and its iso-parameter ablation `v5_iso` to full 3B validation ([`final_3b/`](../final_3b/README.md)).
 
-![Experiment 2 Phase A — 8 Isolated Pilots vs 1.5x Control](results/v4_phase_a_comparison.png)
+![Experiment 2 Summary — Final Val CE Δ and Trajectory](results/exp2_summary.png)
 
 ---
 
@@ -60,7 +60,7 @@ Starting from the calibrated `1.5×` LR working baseline (`v3_lr15x_control`, `3
 
 ## 6. Artifacts & Reproduction
 
-- **Aggregated stats & plots:** [`results/summary_stats.json`](results/summary_stats.json), [`results/summary.txt`](results/summary.txt), [`results/v4_phase_a_comparison.png`](results/v4_phase_a_comparison.png).
+- **Aggregated stats & plots:** [`results/summary_stats.json`](results/summary_stats.json), [`results/summary.txt`](results/summary.txt), [`results/exp2_summary.png`](results/exp2_summary.png).
 - **Per-run raw logs (`metrics.jsonl`, `validation.json`, `train.log`, `losses.png`/`.svg`):** [`results/`](results/).
 - **Code & tests:** [`model.py`](../model.py), [`train.py`](../train.py), [`muon.py`](../muon.py), [`tests/test_exp2_features.py`](../tests/test_exp2_features.py), [`reports/experiment_02_failure.md`](../reports/experiment_02_failure.md).
 - **Reproduction:** Launch `.venv/bin/python train.py` with the exact flags logged in the `start` event of each run's `results/<run_name>/metrics.jsonl`.
