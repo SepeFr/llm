@@ -22,13 +22,13 @@ Starting from the unmodified MiniPLE exam codebase on two Turing (`sm_75`) envir
 | **7. + Hardware Tuning** (GPU Power Limit `175 W → 200 W`, `59 °C`) | `21,521 tok/s` | — | `7.10 GiB` | `2.33×` | — | — |
 | **8. + Opt 7 (Sub-block MLP Ckpt: `4×20, mlp=2/18`)** | `24,162 tok/s` | `20,171 tok/s` | `7.08 GiB` | `2.62×` / `2.35×` | `6.15 h` | `36.90 h` |
 | **9. + Opt 8 (Zero-`dbias` LSE-Sink: `20×4` EXACT, `block=14/18`)** | **`26,564 tok/s`** | **`23,765 tok/s`** | **`7.07 GiB`** | **`2.88×` / `2.76×`** | **`5.41 h`** | **`32.49 h`** |
-| **10. + Opt 8 (PEAK: `5×16, 0/18` ZERO recompute!)** | **`29,666 tok/s`** | **`23,686 tok/s`** | **`7.00 / 7.16 GiB`** | **`3.21×` / `2.76×`** | **`4.98 h`** | **`29.90 h`** |
+| **10. + Opt 8 (`5×16, 0/18` no recomputation)** | **`29,666 tok/s`** | **`23,686 tok/s`** | **`7.00 / 7.16 GiB`** | **`3.21×` / `2.76×`** | **`4.98 h`** | **`29.90 h`** |
 
 **Headline takeaways**:
-1. **3.21× total throughput gain** on the RTX 2070 8 GB (`9,236 → 29,666 tok/s`, **~30.1% MFU** — matching the RTX 3090's ~32.5% MFU with FlashAttention-2!), cutting a full 3B-token run from **~93 hours** down to **29.9 hours** (~1.25 days uninterrupted) and a 500M-token pilot to **4.98 hours**!
-2. Even preserving the **exact `20×4` exam microbatch geometry** (`block=14/18`), we reach **`26,564` / `23,765 tok/s`** (**32.5 hours** for 3B tokens, **5.41 hours** for 500M tokens)!
-3. The optimized **8 GB RTX 2070** in Docker is now **+82% faster** than the university cluster's **24 GB Quadro RTX 6000** running unmodified eager code (`29.7k` vs `16.3k tok/s`), with **68/68 tests + 230 fuzzing cases PASS**.
-4. Because both GPUs are **Turing `sm_75`**, every single code optimization we built transfers **1-to-1** to the university cluster as well.
+1. **3.21× total throughput gain** on the RTX 2070 8 GB (`9,236 → 29,666 tok/s`, **~30.1% MFU**, comparable to the RTX 3090's ~32.5% MFU with FlashAttention-2), reducing an estimated full 3B-token run from **~93 hours** to **29.9 hours** (~1.25 days uninterrupted) and a 500M-token pilot to **4.98 hours**.
+2. Preserving the **exact `20×4` exam microbatch geometry** (`block=14/18`) reaches **`26,564` / `23,765 tok/s`** (**32.5 hours** for 3B tokens, **5.41 hours** for 500M tokens).
+3. The optimized **8 GB RTX 2070** in Docker runs **+82% faster** than the university cluster's **24 GB Quadro RTX 6000** running unmodified eager code (`29.7k` vs `16.3k tok/s`), with **68/68 tests and 230 fuzzing cases passing**.
+4. Because both GPUs are **Turing `sm_75`**, all code optimizations transfer **1-to-1** to the university cluster.
 
 ---
 
@@ -47,11 +47,11 @@ Starting from the unmodified MiniPLE exam codebase on two Turing (`sm_75`) envir
 
 ## 3. Verification & Regression Safety Net (Built Before Optimizing)
 
-Before modifying any core file, we built an exhaustive test suite in `tests/` and measured **line + branch coverage** on the RTX 2070 inside Docker:
+Before modifying any core file, we built a regression test suite in `tests/` and measured **line + branch coverage** on the RTX 2070 inside Docker:
 
-* **68/68 tests PASS in `23.7 s`** after every single optimization, including `scripts/check_starter.py` and `scripts/verify_artifacts.py --checkpoints none`.
+* **68/68 tests pass in `23.7 s`** after each optimization, including `scripts/check_starter.py` and `scripts/verify_artifacts.py --checkpoints none`.
 * **230 randomized fuzzing cases** (`tests/test_fuzz_and_gpu_invariants.py`):
-  * 40 random CPU `(B, H, T, D, window, sink_logits)` + **20 random CUDA FP16 global & local LSE-sink** attention cases verified forward + backward (`dq, dk, dv, dsink`) against an independent **FP64 reference** (caught CUTLASS's 32-aligned `lse` padding on `T=48` immediately!).
+  * 40 random CPU `(B, H, T, D, window, sink_logits)` + **20 random CUDA FP16 global & local LSE-sink** attention cases verified forward + backward (`dq, dk, dv, dsink`) against an independent **FP64 reference** (detecting CUTLASS's 32-aligned `lse` padding on `T=48`).
   * 100 random `CandidateBuilder` target distributions (uniform, constant, boundary, Zipf-skewed, expansion, full-vocab fallback) verifying strict sorting, uniqueness, and exact remapping `candidates[target_pos] == targets`.
   * 50 random `orthogonalize` matrix shapes/scales (`1e-4` to `1e3`) verifying finiteness and bounded spectral norms.
   * 20 random `MiniPLE` architectures verifying strict causality and exact `gradient_checkpointing` equivalence.
@@ -81,37 +81,37 @@ Before modifying any core file, we built an exhaustive test suite in `tests/` an
 * **Measured gain**:
   * `MuonAdamW.step()`: `324.4 ms → 90.8 ms` eager (`3.57×`) → **`72.9 ms`** with `compile_ns=True` (**4.45× faster**).
   * End-to-end: `+700 tok/s` (`19,844 → 20,544 tok/s`).
-  * **Bonus accuracy win**: Mean absolute error vs exact FP32 Newton-Schulz dropped from `0.00032` (BF16) to **`0.00004` (FP16)** — **8.4× more accurate**!
+  * **Numerical accuracy**: Mean absolute error vs exact FP32 Newton-Schulz drops from `0.00032` (BF16) to **`0.00004` (FP16)** (**8.4× lower error**).
 
 ### 4.4 Opt 4 — GQA Pad/Unfold-Before-Expand (`attention_sinks.py`, `model.py`)
 * **Root cause (Round-2 Compiled Profiler)**: After compiling, `triton_poi_fused__to_copy_constant_pad_nd` + `stack` consumed ~330 ms/step because `GQAAttention` duplicated K/V 4× (`H_kv=2 → H_q=8`) via `repeat_interleave(4)` *before* padding and unfolding.
 * **Fix**: Pass unexpanded `[B, H_kv, T, D]` K/V into `sdpa_attention_with_sink` and `sdpa_local_attention_with_sink`, performing `F.pad` and `unfold` on the 2 KV heads first (4× less memory traffic) and expanding to 8 heads right before SDPA.
-* **Measured gain**: Local layer micro-benchmark `19.51 ms → 15.38 ms` (**-21.2%**, now **2.30×** faster than original dense SDPA); end-to-end `20,544 → 20,783 tok/s`, **`out_diff = 0.00`**.
+* **Measured gain**: Local layer micro-benchmark `19.51 ms → 15.38 ms` (**-21.2%**, **2.30×** faster than original dense SDPA); end-to-end `20,544 → 20,783 tok/s`, **`out_diff = 0.00`**.
 
 ### 4.5 Opt 1, 5, 7 — Selective, Local-Before-Global, and Sub-Block MLP-Only Checkpointing (`model.py`, `train.py`)
 * **Root cause**: Whole-block `gradient_checkpointing=True` on all 18 layers recomputed every layer's attention + MLP + PLE during backward (making backward **74.7%** of step time), even while leaving `2.3 GiB` of VRAM unused. Worse, checkpointing `GQAAttention` threw away `fmha_cutlass`'s $O(T)$-memory outputs and recomputed expensive attention (`15–34 ms/layer`), whereas `ReLU2MLP` (`d_ff=3072 = 4.8× d_model`) was responsible for most activation VRAM.
 * **Fix**:
   1. Added `--grad-ckpt-layers K` (prioritizing cheaper local layers before expensive global layers in `block` mode).
-  2. Added `--grad-ckpt-mode mlp` (checkpoints **only `MLP + PLE`**, **never** recomputes Attention!).
+  2. Added `--grad-ckpt-mode mlp` (checkpoints **only `MLP + PLE`**; attention is not recomputed).
 * **Measured gain**:
   * Block selective (`10×8, 12/18`): `14,492 → 15,609 tok/s` (+7.7% isolated).
-  * Sub-block MLP-only (`4×20, mlp=2/18`, at 200 W): **`24,162 tok/s`** Stage 1 / **`20,171 tok/s`** Decay (`7.08 GiB` VRAM — safe across both stages!).
-  * **Surprise bonus**: Because Opt 2B + Opt 4 + `torch.compile` reduced activation memory so substantially, `mb=4×20` now even fits with **0/18 checkpointed layers (zero recomputation!)** in `7.35 GiB`, hitting **`24,551 tok/s`**!
+  * Sub-block MLP-only (`4×20, mlp=2/18`, at 200 W): **`24,162 tok/s`** Stage 1 / **`20,171 tok/s`** Decay (`7.08 GiB` VRAM, within budget across both stages).
+  * **Memory headroom**: Because Opt 2B, Opt 4, and `torch.compile` substantially reduce activation memory, `mb=4×20` fits with **0/18 checkpointed layers** in `7.35 GiB`, reaching **`24,551 tok/s`**.
 
 ### 4.6 Hardware & Runtime Environment Tuning (Local RTX 2070)
 * **Root cause (Live Telemetry)**: At `20,896 tok/s`, `nvidia-smi` showed `GPU Util = 100%`, `Temp = 51 °C`, `Power = 174.51 W / 175.00 W`, **`sw_power_cap = Active`** (clock throttled to `1845 MHz`).
 * **Fix**: Raised GPU power limit to its factory max `200 W` (`sudo nvidia-smi -pl 200`), confirmed CPU governor `performance`, enabled `TORCHINDUCTOR_AGGRESSIVE_FUSION=1` in `docker/run.sh`, `cudnn.benchmark = True`, `set_float32_matmul_precision("high")`.
 * **Measured gain**: `+625 tok/s` (+3.0%, `20,896 → 21,521 tok/s` on identical config), GPU running cool at `59 °C` (`192–197 W`).
 
-### 4.7 Opt 8 — Zero-`dbias` LSE-Sink Attention (`_EfficientAttentionWithSink` in `attention_sinks.py`) — **THE BIGGEST BREAKTHROUGH!**
-* **Root cause (Inductor Generated Code Inspection)**: Inspecting the Inductor backward call revealed `torch.ops.aten._scaled_dot_product_efficient_attention_backward(..., [True, True, True, True])`. Concatenating the 8 scalar `sink_logits` into the `attn_mask=bias` tensor forced `fmha_cutlassB` to **allocate and write a `258 MiB` `dbias` tensor per layer** just to sum its last column into 8 scalar `dsink` gradients — AND prevented using native `is_causal=True` (2× wasted upper-triangle FLOPs on all 6 global layers) AND forced unaligned `513`-column padding on all 12 local layers!
-* **Fix**: Implemented `_EfficientAttentionWithSink(torch.autograd.Function)` calling `aten._scaled_dot_product_efficient_attention` / `_backward` directly with `grad_mask=[True, True, True, False]` (**zero `dbias`!**) and applying the exact same LSE sink normalizer as `_FlashAttentionWithSink` (including handling CUTLASS's 32-aligned `lse` padding width, caught immediately by our `T=48` fuzz test!):
-  * **6 Global layers**: `is_causal=True, attn_mask=None` → **`16.84 ms → 5.37 ms`** (**`3.14×` faster!**).
-  * **12 Local layers**: block 0 runs pure `is_causal=True` (`attn_mask=None`); blocks `1..7` unfold directly from K/V (**zero left-pad, zero `+1` sink-pad**) and share **one 256 KB `[1, 1, 256, 512]` L2-cached non-differentiable broadcast bias** → **`7.91 ms → 4.59 ms`** (**`1.72×` faster than Opt 4**, **~`4.0×` faster than original dense SDPA!**).
+### 4.7 Opt 8 — Zero-`dbias` LSE-Sink Attention (`_EfficientAttentionWithSink` in `attention_sinks.py`)
+* **Root cause (Inductor Generated Code Inspection)**: Inspecting the Inductor backward call revealed `torch.ops.aten._scaled_dot_product_efficient_attention_backward(..., [True, True, True, True])`. Concatenating the 8 scalar `sink_logits` into the `attn_mask=bias` tensor forced `fmha_cutlassB` to **allocate and write a `258 MiB` `dbias` tensor per layer** just to sum its last column into 8 scalar `dsink` gradients — preventing native `is_causal=True` (2× wasted upper-triangle FLOPs on all 6 global layers) and forcing unaligned `513`-column padding on all 12 local layers.
+* **Fix**: Implemented `_EfficientAttentionWithSink(torch.autograd.Function)` calling `aten._scaled_dot_product_efficient_attention` / `_backward` directly with `grad_mask=[True, True, True, False]` (**zero `dbias`**) and applying the exact same LSE sink normalizer as `_FlashAttentionWithSink` (including handling CUTLASS's 32-aligned `lse` padding width, detected by the `T=48` fuzz test):
+  * **6 Global layers**: `is_causal=True, attn_mask=None` → **`16.84 ms → 5.37 ms`** (**`3.14×` faster**).
+  * **12 Local layers**: block 0 runs pure `is_causal=True` (`attn_mask=None`); blocks `1..7` unfold directly from K/V (**zero left-pad, zero `+1` sink-pad**) and share **one 256 KB `[1, 1, 256, 512]` L2-cached non-differentiable broadcast bias** → **`7.91 ms → 4.59 ms`** (**`1.72×` faster than Opt 4**, **~`4.0×` faster than original dense SDPA**).
 * **Measured gain**:
-  * **Zero checkpointing (`mb=5×16, 0/18`)**: **`29,666 tok/s`** Stage 1 (`5.52 s/step`, `7.00 GiB`) / **`23,686 tok/s`** Decay (`6.92 s/step`, `7.16 GiB`) — **`-1.34 GiB` VRAM saved** AND **`+21%` more end-to-end throughput** on top of Opt 7!
+  * **Zero checkpointing (`mb=5×16, 0/18`)**: **`29,666 tok/s`** Stage 1 (`5.52 s/step`, `7.00 GiB`) / **`23,686 tok/s`** Decay (`6.92 s/step`, `7.16 GiB`) — **`-1.34 GiB` VRAM saved** and **`+21%` higher end-to-end throughput** over Opt 7.
   * **Exact `20×4` exam geometry (`block=14/18`)**: **`26,564 tok/s`** Stage 1 / **`23,765 tok/s`** Decay (`7.07 GiB`).
-  * **Verification**: **68/68 tests PASS** including 20 new CUDA FP16 vs FP64 reference fuzz tests covering forward + `dq, dk, dv, dsink` on both global and local paths.
+  * **Verification**: **68/68 tests pass** including 20 CUDA FP16 vs FP64 reference fuzz tests covering forward + `dq, dk, dv, dsink` on both global and local paths.
 
 ---
 
@@ -119,8 +119,8 @@ Before modifying any core file, we built an exhaustive test suite in `tests/` an
 
 | Attempted Idea | Measured Result | Root Cause | Decision |
 |---|---|---|---|
-| **`torch.nn.attention.flex_attention`** sliding window (`W=256`) on Turing `sm_75` | Default tiles: **OOM** (`65536` B > `64 KB` shared mem). Tuned `64×32, num_stages=1`: **`240.39 ms/layer`** vs `35.92 ms` SDPA (**`0.15×` = 6.7× slower**) | Turing's 64 KB SM shared memory forces tiny `num_stages=1` tiles and `score_mod` sink atomics crush occupancy vs hand-tuned `fmha_cutlass_sm75` | **Rejected**; replaced with Batched Chunked Local SDPA (`2.30×` faster!) |
-| **PyTorch 2.8 `SDPA(..., enable_gqa=True)`** with custom `attn_mask` | **`108.74 ms/layer`** vs `34.13 ms` with `repeat_interleave` (**3.2× slower**) | PyTorch 2.8's `enable_gqa=True` combined with an explicit float `attn_mask` (needed for attention sinks) falls back to the unfused math SDPA kernel | **Rejected**; replaced with Pad/Unfold-Before-Expand (`-21.2%` faster!) |
+| **`torch.nn.attention.flex_attention`** sliding window (`W=256`) on Turing `sm_75` | Default tiles: **OOM** (`65536` B > `64 KB` shared mem). Tuned `64×32, num_stages=1`: **`240.39 ms/layer`** vs `35.92 ms` SDPA (**`0.15×` = 6.7× slower**) | Turing's 64 KB SM shared memory forces tiny `num_stages=1` tiles and `score_mod` sink atomics crush occupancy vs hand-tuned `fmha_cutlass_sm75` | **Rejected**; replaced with Batched Chunked Local SDPA (`2.30×` faster) |
+| **PyTorch 2.8 `SDPA(..., enable_gqa=True)`** with custom `attn_mask` | **`108.74 ms/layer`** vs `34.13 ms` with `repeat_interleave` (**3.2× slower**) | PyTorch 2.8's `enable_gqa=True` combined with an explicit float `attn_mask` (needed for attention sinks) falls back to the unfused math SDPA kernel | **Rejected**; replaced with Pad/Unfold-Before-Expand (`-21.2%` layer latency) |
 | **`bf16` autocast** on Turing `sm_75` (both RTX 2070 & Quadro RTX 6000) | **OOM** (extra 1.25 GiB) + emulated `magma_sgemmEx_kernel` + Inductor skips BF16 compilation | Turing `sm_75` lacks native BF16 Tensor Cores (introduced in Ampere `sm_80`) | **Rejected**; use `fp16` + `GradScaler` (native Turing Tensor Cores) |
 | **`torch.compile(mode="max-autotune-no-cudagraphs")`** on RTX 2070 | `14,637` vs `14,553 tok/s` (**+0.6%**) for **2.6× longer compile** (`197s` vs `76s`) | Inductor logs `Not enough SMs to use max_autotune_gemm mode` on RTX 2070 (36 SMs) | **Rejected**; use `--compile-mode default` |
 | **`@functools.lru_cache`** on static mask helper inside Dynamo-traced function | Dynamo emits `UserWarning` and traces through the wrapper anyway | Inductor already constant-folds deterministic mask expressions | **Removed** cleanly |
@@ -129,19 +129,19 @@ Before modifying any core file, we built an exhaustive test suite in `tests/` an
 
 ---
 
-## 6. Deep Profiler Evolution (Why We Are Now Near the Silicon Ceiling)
+## 6. Deep Profiler Evolution (Compute-Bound Saturation)
 
 * **Round 1 (Eager, `9,236 tok/s`)**: ~35% unfused elementwise kernels, 7,061 kernel launches/microbatch, `Command Buffer Full` = 43.6% CPU time, `MuonAdamW.step` = 324 ms (emulated BF16 MAGMA), dense $O(T^2)$ local attention = 35.5 ms/layer, 100% of 18 layers recomputed.
 * **Round 2 (Compiled + Opt 1–4, `20,783 tok/s`)**: **78.1% pure GPU compute** (`47.5%` FP16 Tensor Core GEMMs `turing_fp16_s1688gemm` + `30.6%` CUTLASS FMHA), data loading + `CandidateBuilder` = **< 0.05%**, GPU util = **100%**.
 * **Round 3 (200 W + Opt 7 `4×20, mlp=2/18`, `24,162 tok/s`)**: Eliminated attention recomputation, revealing via Inductor code inspection the `258 MiB` `dbias` backward bottleneck.
-* **Final (200 W + Opt 8 Zero-`dbias` LSE-Sink, `5×16, 0/18`, `29,666 tok/s` Stage 1 / `23,686 tok/s` Decay)**: **Zero activation recomputation (`0/18`), zero `dbias` writes, native `is_causal=True` on all 6 global layers, 256 KB L2-cached mask on all 12 local layers, ~30.1% MFU** (nearly matching the RTX 3090's ~32.5% MFU with FlashAttention-2!), 100% GPU utilization at `197 W / 200 W` (`59 °C`). Any further significant speedup now requires changing the **model architecture or training algorithm** (Track A/B/C research).
+* **Final (200 W + Opt 8 Zero-`dbias` LSE-Sink, `5×16, 0/18`, `29,666 tok/s` Stage 1 / `23,686 tok/s` Decay)**: **Zero activation recomputation (`0/18`), zero `dbias` writes, native `is_causal=True` on all 6 global layers, 256 KB L2-cached mask on all 12 local layers, ~30.1% MFU** (comparable to the RTX 3090's ~32.5% MFU with FlashAttention-2), 100% GPU utilization at `197 W / 200 W` (`59 °C`). At this configuration, compute and memory bandwidth dominate Stage 1 step time; larger gains require changes to the **model architecture or training algorithm** (Track A/B/C research), while Decay-stage cross-entropy micro-chunking is addressed separately in Opt 9–11 (`03_exp4_rtx2070_speed_optimization.md`).
 
 ---
 
 ## 7. Exact Recommended Commands (Inside Docker on RTX 2070)
 
 ### Option A — Maximum Speed with Exact Logical `20×4` Parity (`scripts/train_rtx2070.sh` / `--physical-micro-batch 5`)
-*(Zero gradient checkpointing! Preserves exact `20×4` `DecayMixtureLoader` source order and `CandidateBuilder` pools while executing physical chunks of 5 sequences at ~29.7k tok/s.)*
+*(Zero gradient checkpointing. Preserves exact `20×4` `DecayMixtureLoader` source order and `CandidateBuilder` pools while executing physical chunks of 5 sequences at ~29.7k tok/s.)*
 ```bash
 bash docker/run.sh /workspace/.venv/bin/python -u train.py \
   --data-dir data/ultrafineweb_3b --out-dir runs/my_run \

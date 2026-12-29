@@ -18,7 +18,7 @@
 2. Isolating `LR 2.0× + --x0-residual` at stock MLP width (`d_ff = 3072`, `146,496,052` params = `+0.000025%`) in a matched 3B ablation (`track_a_3b_v5_iso`) still beats the `3.008244` baseline on its own and cleanly separates the **optimization/residual gain** from the **parameter-capacity gain**.
 
 **Strongest conclusion supported by the evidence (preliminary single-seed `1337` at 3B):**
-- **`v8_mhc4_no_x0`** *(new flagship, Experiment 4 winner)* achieves frozen full-vocabulary CE **`2.8903067`** (**`−0.1179372` nats**, `−2.2530` PPL vs Baseline 3B; **`−0.0658917` nats**, `−1.2259` PPL vs `v5_combined`) with **`160,795,240`** parameters (fewer than `v5_combined`!), crosses the baseline target **`501.4M` tokens early** (`step 15,250`, `2.499B` tokens, `−16.71%` tokens — nearly **2× earlier** than `v5_combined`), and **beats both Baseline 3B and `v5_combined` on all 4 zero-shot benchmarks** (`+2.50 pp` macro official vs Baseline, **`+2.34 pp`** vs `v5_combined`), with statistically significant gains on **HellaSwag `acc_norm`** (`36.27%`, `+3.66 pp` vs Baseline `p = 4.5e-8`, `+1.88 pp` vs `v5_combined` `p = 0.0053`) and **ARC-Easy `acc`** (`57.95%`, `+3.32 pp` vs Baseline `p = 0.0208`, `+3.70 pp` vs `v5_combined` `p = 0.0101`).
+- **`v8_mhc4_no_x0`** *(Experiment 4 candidate)* achieves frozen full-vocabulary CE **`2.8903067`** (**`−0.1179372` nats**, `−2.2530` PPL vs Baseline 3B; **`−0.0658917` nats**, `−1.2259` PPL vs `v5_combined`) with **`160,795,240`** parameters (`77,772` fewer than `v5_combined`), crosses the baseline target **`501.4M` tokens early** (`step 15,250`, `2.499B` tokens, `−16.71%` tokens — nearly **2× earlier** than `v5_combined`), and **beats both Baseline 3B and `v5_combined` on all 4 zero-shot benchmarks** (`+2.50 pp` macro official vs Baseline, **`+2.34 pp`** vs `v5_combined`), with statistically significant gains on **HellaSwag `acc_norm`** (`36.27%`, `+3.66 pp` vs Baseline `p = 4.5e-8`, `+1.88 pp` vs `v5_combined` `p = 0.0053`) and **ARC-Easy `acc`** (`57.95%`, `+3.32 pp` vs Baseline `p = 0.0208`, `+3.70 pp` vs `v5_combined` `p = 0.0101`).
 - **`v5_combined`** achieves frozen full-vocabulary CE **`2.9561984`** (`−0.0520455` nats, `−1.0271` PPL vs supplied Baseline 3B `3.0082440`), crosses the baseline target **`255.6M` tokens early** (`step 16,750`, `2.744B` tokens, `−8.52%` tokens), and yields a statistically significant **`+1.78 pp`** gain on HellaSwag `acc_norm` (`n = 10,042`, `95% CI [+0.48, +3.09]`, `z = +2.68`, `p = 0.0074`).
 - **`v5_iso`** achieves frozen full-vocabulary CE **`2.9786722`** (`−0.0295718` nats, `−0.5901` PPL) with virtually **zero extra parameters** (`+36` scalars), crosses the baseline target **`132.7M` tokens early** (`step 17,500`, `2.867B` tokens, `−4.42%` tokens), and captures **`+1.28 pp`** on HellaSwag `acc_norm` (`z = +1.93`, `p = 0.0533`).
 - **Exact 3B factorial decomposition:** **`56.82%`** (`−0.029572` nats) of the total `−0.052046`-nat gain comes from **`LR 2.0× + --x0-residual` at iso-parameters**, while **`43.18%`** (`−0.022474` nats) comes from **`d_ff: 3072 → 3696`** (`+14,376,960` params). Temporally, the two effects are completely distinct: `d_ff` provides a **constant `~−0.021` to `−0.023`-nat capacity offset** throughout `stable` and `decay`, whereas `LR 2.0× + x0_residual` is slightly noisier at the end of the high-LR stable plateau (`+0.0032` nats at `2.089B`) before collapsing by **`−0.0328` nats** during the `900M`-token linear cooldown.
@@ -34,7 +34,7 @@ We use the **supplied assignment 3B baseline** (`baselines/3b/`, `146,496,016` p
 - All three runs used a single 24 GB RTX 3090, CUDA 12.8, PyTorch 2.8.0+cu128, flash-attn 2.8.3 and liger-kernel 0.8.4. Hubble and Hubble ISO used driver 610.57.04, a 300 W power limit and MLP gradient checkpointing in two layers. Webb used driver 595.99.02, a 350 W power limit and no gradient checkpointing.
 
 ### Modifications tested and rationale
-Selected strictly by a pre-registered promotion threshold (`Δ ≤ −0.005` nats in isolated `300M` pilots in [`esperimento_2/RESULTS_PHASE_A.md`](../esperimento_2/README.md) and [`esperimento_3/README.md`](../esperimento_3/README.md)):
+Selected strictly by a pre-registered promotion threshold (`Δ ≤ −0.005` nats in isolated `300M` pilots in [`esperimento_2/README.md`](../esperimento_2/README.md) and [`esperimento_3/README.md`](../esperimento_3/README.md)):
 
 1. **Symmetric `2.0×` Peak Learning Rate (`--lr 1.2e-3 --muon-lr 1.6e-3`, stock `linear` WSD cooldown):**
    - Stock MiniPLE uses `6e-4 / 8e-4` (AdamW / Muon). Under Warmup-Stable-Decay (WSD), a higher stable LR encourages broader basin exploration and implicit regularization during the `2.1B`-token plateau, followed by sharp convergence during the `900M`-token linear decay (Hägele et al., 2024; Hu et al., 2024).
@@ -44,7 +44,7 @@ Selected strictly by a pre-registered promotion threshold (`Δ ≤ −0.005` nat
    - At initialization the model is functionally identical to stock MiniPLE (`0` disruption at step 0), while giving deep layers a direct gradient highway to lexical representations (`−0.0128` nats isolated at `300M`).
 3. **Widened `ReLU²` MLP (`--d-ff 3696`, only in `v5_combined`):**
    - Expands `d_ff` from `3072` to `3696` (`+624` hidden units, aligned to `16` for Tensor Cores), adding `14,376,960` trainable parameters (`+9.81%`, leaving `272,605` parameters of headroom below the Track A `161,145,617` upper bound). Isolated `300M` gain: `−0.0141` nats.
-4. **Architectural & Residual Redesign in `v8_mhc4_no_x0` (promoted from `300M` Experiment 4 pilots in [`esperimento_4/REPORT.md`](../esperimento_4/README.md)):**
+4. **Architectural & Residual Redesign in `v8_mhc4_no_x0` (promoted from `300M` Experiment 4 pilots in [`esperimento_4/README.md`](../esperimento_4/README.md)):**
    - **Rebalanced backbone (`20` layers, `d_model = 768`, `12/4` GQA heads, `d_ff = 2928`, `PLE16`):** Reallocates parameters from the oversized `PLE64` table (`~10.5M` params) into deeper/wider Transformer compute (`20L × 768`), keeping total parameters at `160,795,240` (`77,772` *fewer* than `v5_combined`).
    - **4-stream dynamic Manifold-Constrained Hyper-Connections (`--mhc-streams 4 --mhc-sinkhorn-iters 20`, no `--x0-residual`):** Replaces the single residual stream + `x0` shortcut with 4 parallel residual streams mixed via doubly-stochastic matrices (20 Sinkhorn-Knopp iterations, upgraded to exact division-free log-domain Sinkhorn in commit `833bc8e`). Removing `x0_residual` improved `300M` CE by a further `−0.0053` nats (`3.3201 → 3.3149`) while saving VRAM.
    - **Symmetric `2.5×` Peak LR (`--lr 1.5e-3 --muon-lr 2.0e-3`, stock `linear` cooldown):** Promoted in Experiment 4 (`v7_lr25x`, `−0.0117` nats at `300M`).
@@ -57,7 +57,7 @@ Selected strictly by a pre-registered promotion threshold (`Δ ≤ −0.005` nat
 | **Baseline 3B** (supplied) | `18L, d=640, d_ff=3072, PLE64` | No | `146,496,016` | `0` | `0` (`0.00%`) | Reference |
 | **`v5_iso`** (iso-param ablation) | `18L, d=640, d_ff=3072, PLE64` | Yes (`+36`) | **`146,496,052`** | `0` | `+36` (`+0.000025%`) | Compliant (iso-param) |
 | **`v5_combined`** (Exp 2/3 candidate) | `18L, d=640, d_ff=3696, PLE64` | Yes (`+36`) | **`160,873,012`** | `0` | `+14,376,996` (`+9.81%`) | Compliant (`272,605` margin) |
-| **`v8_mhc4_no_x0`** (Exp 4 flagship) | `20L, d=768, d_ff=2928, PLE16, mHC4` | No | **`160,795,240`** | `0` | `+14,299,224` (`+9.76%`) | Compliant (`350,377` margin) |
+| **`v8_mhc4_no_x0`** (Exp 4 candidate) | `20L, d=768, d_ff=2928, PLE16, mHC4` | No | **`160,795,240`** | `0` | `+14,299,224` (`+9.76%`) | Compliant (`350,377` margin) |
 
 ---
 
@@ -103,7 +103,7 @@ OMP_NUM_THREADS=4 TORCHINDUCTOR_COMPILE_THREADS=4 PYTORCH_CUDA_ALLOC_CONF=expand
   --compile --compile-mode max-autotune-no-cudagraphs \
   --log-interval 10 --eval-interval 250 --eval-sequences 128 --save-interval 1000 --seed 1337
 
-# 3. Flagship candidate: track_a_3b_v8_mhc4_no_x0 (20L, d=768, d_ff=2928, PLE16, mHC4, 160,795,240 params)
+# 3. Experiment 4 candidate: track_a_3b_v8_mhc4_no_x0 (20L, d=768, d_ff=2928, PLE16, mHC4, 160,795,240 params)
 OMP_NUM_THREADS=4 TORCHINDUCTOR_COMPILE_THREADS=4 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
 .venv/bin/python -u train.py \
   --data-dir data/ultrafineweb_3b --out-dir runs/track_a_3b_v8_mhc4_no_x0 \
@@ -135,7 +135,7 @@ python3 final_3b/analyze_and_plot.py
 | **Control: Baseline 3B** *(supplied)* | `146,496,016` | `2,999,910,400` | `3.0082440` | `20.2518` | `4.3400` | `—` | Reference | step `18,310` (`3.000B`, `3.008244`) | `10.58 h` *(end)* | `10.58 h` | `19.25 GiB` *(rep.)* |
 | **Ablation: `v5_iso`** *(measured)* | `146,496,052` | `2,999,910,400` | **`2.9786722`** | **`19.6617`** | **`4.2973`** | **`−0.0295718`** | **YES** | step `17,250` (`2.826B`, `3.010514`) → **`17,500` (`2.867B`, `3.000742`)** | `10.81 h` | `11.35 h` | `18.76 / 18.78 GiB` |
 | **Candidate: `v5_combined`** *(measured)* | `160,873,012` | `2,999,910,400` | **`2.9561984`** | **`19.2247`** | **`4.2649`** | **`−0.0520455`** | **YES** | step `16,500` (`2.703B`, `3.016219`) → **`16,750` (`2.744B`, `3.007410`)** | `10.94 h` | `12.04 h` | `21.97 / 22.11 GiB` |
-| **Flagship: `v8_mhc4_no_x0`** *(measured)* | `160,795,240` | `2,999,910,400` | **`2.8903067`** | **`17.9988`** | **`4.1698`** | **`−0.1179372`** | **YES** | step `15,000` (`2.458B`, `3.012307`) → **`15,250` (`2.499B`, `3.005315`)** | `15.82 h` *(active)* | `19.16 h` *(active; 20.52 h wall)* | `19.94 / 20.23 GiB` |
+| **Candidate (Exp 4): `v8_mhc4_no_x0`** *(measured)* | `160,795,240` | `2,999,910,400` | **`2.8903067`** | **`17.9988`** | **`4.1698`** | **`−0.1179372`** | **YES** | step `15,000` (`2.458B`, `3.012307`) → **`15,250` (`2.499B`, `3.005315`)** | `15.82 h` *(active)* | `19.16 h` *(active; 20.52 h wall)* | `19.94 / 20.23 GiB` |
 
 *Note on timing:* Baseline `10.58 h` is the supplied complete-run endpoint, not a matched Track C time-to-target reference. `v5_iso` and `v5_combined` used `2` MLP grad-ckpt layers (`77.3k / 68.4k` and `73.0k / 65.0k tok/s` median `stable/decay` vs baseline `83.4k / 75.3k tok/s`). `v8_mhc4_no_x0` ran at `ckpt=0` (`45.4k / 42.0k tok/s` median `stable/decay` on RTX 3090, `2.46×` faster than unoptimized mHC4) with one clean resume at step `7,500` (`63` replayed steps) for the `833bc8e` log-domain Sinkhorn fix. Zero steps were skipped (`skips = 0`) in all runs.
 
@@ -188,8 +188,8 @@ Pairwise two-sided **Wald z-tests** computed from `lm_eval` standard errors (`fi
 ## 5. Interpretation
 
 1. **What the 3B iso-parameter ablation established:**
-   - The biggest open uncertainty after `v5_combined` was whether its `−0.052046`-nat gain was merely "buying quality with `+9.81%` extra parameters". **`v5_iso` falsifies that concern:** at **exact iso-parameters** (`+36` scalars), `LR 2.0× + --x0-residual` delivers **`−0.029572` nats (`56.82%` of the total gain)** and beats the 3B baseline by a wide margin.
-   - Even more remarkably, the two mechanisms have **orthogonal temporal signatures**:
+   - The main open uncertainty after `v5_combined` was whether its `−0.052046`-nat gain came only from `+9.81%` extra parameters. **`v5_iso` falsifies that concern:** at **exact iso-parameters** (`+36` scalars), `LR 2.0× + --x0-residual` delivers **`−0.029572` nats (`56.82%` of the total gain)** below the 3B baseline.
+   - The two mechanisms also show **distinct temporal signatures**:
      - `d_ff: 3072 → 3696` (`v5_combined − v5_iso`) acts as a **schedule-invariant capacity offset** of `−0.021` to `−0.023` nats from `1.5B` through `3.0B` (and scaled cleanly from `−0.0141` nats at `300M` to `−0.0225` nats at `3B` as the model became more capacity-limited).
      - `LR 2.0× + --x0-residual` (`v5_iso − Baseline`) is **slightly worse** (`+0.0032` nats) at the end of the `2.1B` high-LR stable phase due to higher iterate noise, then **drops `−0.0328` nats** relative to Baseline during the `900M`-token linear cooldown. This directly validates the WSD high-LR basin hypothesis at 3B scale — and explains why evaluating a high-LR WSD run *before* cooldown would yield a false negative.
 2. **Could confounds explain the result?**
@@ -197,9 +197,9 @@ Pairwise two-sided **Wald z-tests** computed from `lm_eval` standard errors (`fi
    - **Benchmark noise vs real signal:** On the `10,042`-example HellaSwag benchmark (lowest variance and strongest correlation with LM perplexity), the improvement scales monotonically with CE (`32.60%` → `33.89%` → `34.39%`, reaching `p = 0.0074` for `v5_combined`). On the smaller `1.2k–2.4k` tasks (`PIQA`, `ARC-Easy`, `ARC-Challenge`), `±1 stderr` is `1.0–1.3 pp` (`95% CI` width `~6–7 pp`), so all observed `±0.3–0.6 pp` shifts are pure sampling noise (`|z| ≤ 0.41`, `p ≥ 0.68`).
 3. **Summary of negative & below-threshold experiments (why they were excluded):**
    - **Experiment 1 (`esperimento_1/`):** Gated Attention (`G1` SDPA gate) vs Attention Sink — failed to beat the tuned baseline at `300M` and added overhead; excluded.
-   - **Experiment 2 Phase A (`esperimento_2/RESULTS_PHASE_A.md`):** `value_residual` (`+0.0005` nats), `sqrt` cooldown (`+0.0060` nats), `cosine` cooldown (`+0.0079` nats), and asymmetric Muon/AdamW LR ratios underperformed the symmetric `2.0×` + `linear` recipe; excluded.
-   - **Experiment 3 (`esperimento_3/README.md`, 5/5 pilots at `300M` on top of `v5_combined`):**
-     - `v6_ngram_replace` (`3.389402`, `−0.0011`), `v6_hard_mtp` (`3.389798`, `−0.0007`), `v6_soft_mtp` (`3.390748`, `+0.0002`), and `v6_ngram_hybrid` (`3.391045`, `+0.0005`) all fell well below our `−0.005`-nat promotion threshold against the `300M` `v5_combined` control (`3.390537`), while adding architectural/memory complexity. Excluding them kept the 3B candidate minimal, clean, and `0`-auxiliary-parameter.
+   - **Experiment 2 Phase A ([results](../esperimento_2/README.md)).** Relative to the `1.5×` control, the value residual reduces CE by 3.24 mN, short of the 5 mN selection threshold. Square-root and cosine cooldown increase CE by 5.96 and 7.94 mN. The symmetric `2.0×` learning rate reduces CE by 23.52 mN, compared with 17.37 mN for the asymmetric schedule.
+   - **Experiment 3 (`esperimento_3/README.md`, 4 candidate pilots at `300M` on top of `v5_combined`):**
+     - `v6_ngram_replace` (`3.389402`, `−0.0011`), `v6_hard_mtp` (`3.389798`, `−0.0007`), `v6_soft_mtp` (`3.390748`, `+0.0002`), and `v6_ngram_hybrid` (`3.391045`, `+0.0005`) each change CE by less than 1.2 mN relative to `v5_combined` (`3.390537`). None meets the 5 mN selection threshold.
 
 ---
 

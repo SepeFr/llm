@@ -206,7 +206,7 @@
   ],
   "limitations": [
     "Single seed (1337) at full 3B token budget; 300M isolated ablations in esperimento_2 and esperimento_3 support each component.",
-    "Total parameter count (160,873,012, +9.81%) sits near the +10% Track A upper bound (161,145,617); an iso-parameter 3B ablation (d_ff=3072) was not yet run at full 3B scale.",
+    "Total parameter count (160,873,012, +9.81%) sits near the +10% Track A upper bound (161,145,617); the companion iso-parameter 3B ablation track_a_3b_v5_iso (d_ff=3072, 146,496,052 params; reports/result_track_a_3b_v5_iso.json) achieves 2.978672 CE (-0.029572 nats vs baseline), attributing -0.022474 nats (43.18% of the -0.052046-nat gain) to widening d_ff from 3072 to 3696.",
     "2 layers of MLP gradient checkpointing were used to fit d_ff=3696 at logical batch 20x4 within 24 GiB VRAM (+1.46 h vs baseline 10.58 h)."
   ]
 }
