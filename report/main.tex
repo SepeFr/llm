@@ -15,6 +15,14 @@
 \definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
 \usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
 
+% Center the two columns on letter paper.
+\setlength{\textwidth}{7.1in}
+\setlength{\oddsidemargin}{-0.3000in}
+\setlength{\evensidemargin}{\oddsidemargin}
+\setlength{\columnsep}{.28in}
+\setlength{\textheight}{9.5in}
+\setlength{\topmargin}{-.25in}
+
 \setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
 \setlength{\floatsep}{4pt plus 1pt minus 1pt}
 \setlength{\intextsep}{4pt plus 1pt minus 1pt}
@@ -34,6 +42,7 @@
 \thispagestyle{empty}
 
 \input{sec/1_intro}
+\input{sec/methodology}
 \input{sec/2_approaches}
 \input{sec/3_results}
 

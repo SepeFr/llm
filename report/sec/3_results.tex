@@ -1,7 +1,5 @@
-\section{Results \& Discussion}
+\section{Full-Scale Results and Discussion}
 \label{sec:results}
-
-Tables~\ref{tab:arch}--\ref{tab:results_3b} and Figure~\ref{fig:curves} summarize the 3B runs.
 
 \begin{table}[t]
   \centering
@@ -54,10 +52,10 @@ Tables~\ref{tab:arch}--\ref{tab:results_3b} and Figure~\ref{fig:curves} summariz
   \end{tabular}
 \end{table}
 
-\textbf{Validation and benchmarks.} Webb ends at $2.8903$ CE vs.\ $3.0082$ for the baseline, $117.9$~mN lower ($-11.1\%$ perplexity), beating Hubble by $65.9$~mN at matched size. Its curve stays below the other runs throughout and reaches the baseline's final CE $501$M tokens ($16.7\%$ of the budget) early. On zero-shot tasks, Hubble ISO and Hubble stay near the $44.61\%$ baseline macro average, while Webb leads all four tasks at $47.11\%$. Two-sided Wald tests show significant gains over the baseline on HellaSwag ($+3.66$~pp, $p{=}4.5{\times}10^{-8}$) and ARC-Easy ($+3.32$~pp, $p{=}0.021$); the PIQA and ARC-Challenge gaps are not significant.
+\textbf{Validation.} Webb had the lowest CE at all $74$ evaluation checkpoints. It first beat the baseline's final CE at $2.499$B tokens (Figure~\ref{fig:curves}). At comparable model size, Webb required $19.16$ active GPU hours versus Hubble's $12.04$.
 
-\textbf{Pilots vs.\ 3B.} Pilots predicted the 3B ranking but not the gain sizes. From baseline to Webb, cumulative pilot gains were about $190$~mN vs.\ $118$~mN at 3B, while the FFN-widening gain (Hubble over Hubble ISO) grew from $14.1$ to $22.5$~mN. Hubble ISO shows why every pilot must include the cooldown. At the end of the constant-LR stage it trailed the baseline by $3.2$~mN, so judging it there would have rejected it; the cooldown alone gained $32.8$~mN on the baseline, leaving it $29.6$~mN ahead. A higher LR makes the plateau noisier, so gains appear only in decay.
+\textbf{Downstream performance.} Hubble reduced CE by $52.0$~mN relative to the baseline, yet improved macro-average accuracy by only $0.16$ percentage points. Webb reduced CE by a further $65.9$~mN and gained $2.34$ percentage points over Hubble (Table~\ref{tab:results_3b}).
 
-\textbf{Cost and limitations.} The main cost is runtime: Webb took $19.16$ active hours vs.\ $12.04$ for Hubble, mostly from memory traffic on four residual copies, even after fused Triton kernels made it $2.46\times$ faster. Mid-run, Sinkhorn underflowed in FP32, so we switched to a log-domain version and resumed from the last checkpoint. Each configuration was trained once at 3B, and Webb's $65.9$~mN gain over Hubble cannot be split among its several changes.
+\textbf{Limitations.} We trained each model with one seed. Repeated selection on the same validation set may bias our estimates. The $3$B runs cannot isolate the contribution of each change in Webb.
 
-\textbf{Conclusion.} Raising the LR, moving parameters from the PLE into a wider backbone, and adding four mHC streams cut 3B CE by $118$~mN and raise macro accuracy by $2.5$~pp.
+\textbf{Open questions.} Would a larger training budget favor allocating more parameters to per-layer embeddings? Does the benefit of removing $x_0$ depend on the choice of optimizer? Would Webb still outperform Hubble on downstream tasks at the same validation CE?

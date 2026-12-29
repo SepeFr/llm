@@ -1,0 +1,8 @@
+\section{Experimental Methodology}
+\label{sec:methodology}
+
+We screened candidates in $300$M-token pilots ($10\%$ of the full budget). Each pilot completed a scaled Warmup--Stable--Decay schedule~\cite{hu2024minicpm,hagele2024scaling}, so we compared final validation CE after cooldown. Across the three comparisons in Table~\ref{tab:budget}, $45$--$87\%$ of the pilot CE gains persisted at $3$B tokens.
+
+\input{sec/budget_check}
+
+We compared each modification with its current control, adjusting FFN width where needed to match parameter counts. We used a heuristic improvement threshold of $5$ millinats (mN) in validation CE to guide model selection, relaxed to $3$~mN in selected parameter-matched experiments.

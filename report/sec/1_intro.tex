@@ -1,6 +1,8 @@
 \section{Introduction}
 \label{sec:intro}
 
-In MiniPLE Track~A, the goal is to lower validation cross-entropy (CE) at a fixed training budget. Every model trains from random weights on the same 3B tokens of the Ultra-FineWeb corpus, and is scored by next-token CE on a frozen validation set with a fixed tokenizer. Architecture, embeddings, optimizer, and learning-rate (LR) schedule may change, provided the model stays within $\pm10\%$ of the $146.50$M baseline, which ends at $3.0082$ CE.
+We investigated how changes to architecture and optimization affect MiniPLE's next-token cross-entropy (CE) under the constraints of Track~A. The reference model has $146.5$M parameters and achieves a validation CE of $3.0082$ nats. Track~A allows a $\pm10\%$ variation in parameter count and sets a training budget of $3$B tokens.
 
-Since a full run takes $10$ to $20$ hours on one RTX~3090, we screened most ideas on $300$M-token pilots. A pilot is not a 3B run cut short: it runs the full Warmup--Stable--Decay (WSD) schedule~\cite{hu2024minicpm,hagele2024scaling} at smaller scale, with linear cooldown to zero. Each pilot varies one factor against a named control, and we adopt a change as the next control only if it cuts CE by at least $5$ millinats (mN, $10^{-3}$ nats). Section~\ref{sec:approaches} covers the experiments leading to our final model, Webb; Section~\ref{sec:results} reports the 3B runs.
+We conducted an empirical investigation across multiple aspects of language model training. Our experimental process was iterative, with observations from previous experiments motivating new hypotheses and informing the design of subsequent ones. We also examined whether improvements observed in isolation persisted when combined with other modifications.
+
+Across $43$ pilot comparisons and three full-scale candidate runs, our best model, Webb, achieved a validation CE of $2.8903$ nats (PPL $18.00$), reducing perplexity by $11.1\%$ relative to the Track~A baseline (PPL $20.25$).

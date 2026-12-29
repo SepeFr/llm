@@ -1,37 +1,79 @@
-\section{Evaluated Approaches}
+\section{Experimental Findings}
 \label{sec:approaches}
 
-\subsection{Learning Rate Before Architecture}
+\subsection{Optimization and Model Capacity}
 \label{sec:hubble}
 
-The baseline has $18$ layers of width $640$ ($6$ global and $12$ local attention), a $3{,}072$-wide ReLU$^2$ feed-forward network (FFN), and grouped-query attention~\cite{ainslie2023gqa} with $8$ query and $2$ key-value heads. Each head has a learned attention sink~\cite{xiao2024sinks}, an extra logit that lets it attend to nothing. A $64$-dimensional per-layer embedding (PLE) adds a token-specific vector to every layer. Muon~\cite{jordan2024muon} trains hidden weight matrices; AdamW updates embeddings, PLE, norms, and sinks.
+We first tested whether replacing learned attention sinks~\cite{xiao2024sinks} with sigmoid output gates~\cite{qiu2025gated} could lower validation CE. At $300$M tokens, gating raised CE by $0.6$~mN with $4\%$ more parameters and by $9.2$~mN at matched parameter count.
 
-We first replaced the attention sink with an output gate~\cite{qiu2025gated}, where a sigmoid from the layer input scales each head's output. With extra parameters it left CE nearly flat ($0.6$~mN worse), and at matched size it lost $9.2$~mN. Before further architectural edits, we checked whether the baseline LR was simply too low. Keeping the architecture fixed and scaling both peak LRs (AdamW $6{\times}10^{-4}$, Muon $8{\times}10^{-4}$) by $1.5\times$ and $2\times$ lowered pilot CE by $61.5$ and $85.0$~mN, the largest single gain in our project. It costs no parameters, so we compared all later designs at a raised LR. Cosine and $1{-}\sqrt{t}$ cooldowns~\cite{hagele2024scaling} both did worse than linear decay.
+Scaling the peak learning rates (LRs) of both AdamW and Muon~\cite{jordan2024muon} to $1.5\times$ and $2\times$ their baseline values reduced CE by $61.5$ and $85.0$~mN, respectively. We retested the larger gated model at $1.5\times$ LR. Its $2.5$~mN gain over the corresponding sink control fell below our selection threshold.
 
-On the $1.5\times$ control, two architectural changes cleared our $5$~mN threshold. The $x_0$ residual from modded-nanogpt~\cite{jordan2024modded} mixes the input embedding back in before every block via $x'_\ell = \alpha_\ell x_\ell + \beta_\ell x_0$ (with $\beta_\ell$ initialized to zero); it costs two scalars per layer and gained $12.8$~mN, four times more than value residuals~\cite{zhou2024resformer} ($3.2$~mN). Widening the FFN to use nearly all of the $10\%$ allowance gained $14.1$~mN. Together with the $2\times$ LR, these form \textbf{Hubble} ($160.87$M, $14.4$M more than the baseline). To separate LR and $x_0$ from size, we ran an ablation, \textbf{Hubble ISO}, which keeps the baseline FFN width and differs only in LR and $x_0$. At 3B, Hubble beats the baseline by $52.0$~mN and Hubble ISO beats it by $29.6$~mN, so $57\%$ of the gain needs no extra parameters. Hubble then serves as a size-matched control so later models cannot win on size alone.
+Against the $1.5\times$ LR control, we separately tested a learned residual connection that reintroduces the initial embedding $x_0$ before each block~\cite{jordan2024modded} and a wider feed-forward network (FFN), increasing its width from $3{,}072$ to $3{,}696$. These changes reduced CE by $12.8$ and $14.1$~mN, respectively. Increasing the LR from $1.5\times$ to $2\times$ alone reduced CE by $23.5$~mN. Combining all three changes yielded \textbf{Hubble}, which reduced CE by $55.0$~mN against the same control, compared with $50.5$~mN expected under additivity.
 
-\subsection{Moving Parameters from PLE to the Backbone}
+To quantify the contribution of the additional FFN parameters, we trained \textbf{Hubble ISO} at $3$B tokens with the original FFN width. It retained $57\%$ of Hubble's improvement over the baseline while adding only $36$ parameters.
+
+\subsection{Parameter Allocation}
 \label{sec:realloc}
 
-A quarter of Hubble's parameters sit in the PLE, mostly in a lookup table with one row per vocabulary token. Each row updates only when its token appears, so rare tokens see few updates, whereas backbone matrices update on every token. Halving the PLE dimension from $64$ to $32$ freed half of that budget, reinvested at Hubble's size in three ways. Widening the FFN gained only $2.5$~mN and adding four layers gained $14.0$~mN, whereas widening the backbone from $640$ to $768$ ($12$ query, $4$ key-value heads) gained $28.9$~mN. With $64$-dimensional heads, $12$ heads cover all $768$ channels instead of $8$ heads spanning only $512$ of $640$.
+Per-layer embeddings (PLE) account for $24.8\%$ of Hubble's parameters. Each lookup row receives a direct training signal only when its token occurs. We therefore tested whether reallocating parameters to transformations shared across tokens would lower CE at a fixed training budget.
 
-We then tuned width, depth, and PLE size at fixed parameter count, varying one axis at a time. On the $768$-wide model, a $2.5\times$ LR first gained $8.7$~mN. Widening to $896$ then forced a cut to $16$ layers and lost $11.7$~mN. Halving the PLE again to $16$ gained $3.2$~mN and going to $20$ layers gained $3.1$~mN, while $22$ layers narrowed the FFN too far and lost $2.2$~mN. Because those two kept changes add no parameters, we used a lower $3$~mN bar; both passed narrowly and remain the least certain choices in Webb.
+Halving the PLE dimension from $64$ to $32$ freed nearly $20$M parameters. We compared three ways to reinvest them at Hubble's size. Widening the FFN from $3{,}696$ to $4{,}560$ units reduced CE by $2.5$~mN. Increasing depth from $18$ to $22$ layers with a $3{,}456$-unit FFN gained $14.0$~mN. The best variant reduced CE by $28.9$~mN. We increased the shared dimension of the token embeddings and residual stream from $640$ to $768$ and narrowed the FFN to $3{,}152$ units. In grouped-query attention~\cite{ainslie2023gqa}, we increased the number of query heads from $8$ to $12$ and key-value heads from $2$ to $4$, keeping $64$ dimensions per head.
 
-\subsection{Four Residual Streams with mHC}
+\begin{table}[ht]
+  \centering
+  \footnotesize
+  \caption{Validation CE at $300$M tokens for two peak LR settings. Differences use unrounded scores.}
+  \label{tab:width_lr}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+    \toprule
+    Architecture & $2\times$ LR & $2.5\times$ LR \\
+    \midrule
+    Hubble ($d=640$, PLE 64) & 3.3905 & 3.3789 \\
+    Wider embeddings ($d=768$, PLE 32) & 3.3617 & 3.3530 \\
+    \midrule
+    $\Delta$CE vs.\ Hubble (mN) & $-28.9$ & $-25.9$ \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+The wider model retained its advantage at both learning rates (Table~\ref{tab:width_lr}). We used $2.5\times$ LR for subsequent pilots. Halving the PLE dimension again to $16$ and widening the FFN to $3{,}520$ units gained $3.2$~mN. Trading FFN width for depth then lowered CE by $3.1$~mN at $20$ layers ($3{,}024$ units) but raised it by $2.2$~mN at $22$ layers ($2{,}624$ units) relative to the $20$-layer model. Thus, we used the $20$-layer configuration as the control for the following experiments.
+
+\subsection{Residual Stream Expansion}
 \label{sec:mhc}
 
-A standard transformer keeps one residual stream, $x_{\ell+1} = x_\ell + F_\ell(x_\ell)$, so all cross-layer information shares one vector. Hyper-connections~\cite{zhu2024hc} use $n$ parallel streams mixed by learned weights, but an unconstrained mixing matrix can grow or shrink signals with depth. Manifold-constrained hyper-connections (mHC)~\cite{xie2025mhc} prevent this by forcing the mixing matrix to be doubly stochastic. With $n{=}4$, each token carries a state $X_\ell \in \mathbb{R}^{4 \times 768}$, and each sublayer (attention, then FFN with PLE) computes
+We tested whether the model could benefit from carrying more information between layers at the same parameter budget. We implemented manifold-constrained hyper-connections (mHC)~\cite{zhu2024hc,xie2025mhc} with four residual streams of width $768$. For each token, a router combines the streams using $a_\ell$ and redistributes the sublayer output using $b_\ell$. Sinkhorn normalization~\cite{sinkhorn1967concerning} makes the mixing matrix $M_\ell$ approximately doubly stochastic.
 \begin{equation}
   X_{\ell+1} = M_\ell X_\ell + b_\ell\, F_\ell\!\left(a_\ell^\top X_\ell\right).
   \label{eq:mhc}
 \end{equation}
-For each token, a small router reads the normalized streams and outputs read weights $a_\ell \in \mathbb{R}^4$ (merging into one sublayer input), write weights $b_\ell \in \mathbb{R}^4$ (scattering output back), and a $4{\times}4$ mixing matrix $M_\ell$. Since $F_\ell$ still sees one $768$-wide input, its FLOPs do not change. Sinkhorn--Knopp normalization~\cite{sinkhorn1967concerning} makes $M_\ell$ nonnegative with unit row and column sums, so each output stream is a convex average of inputs with balanced weight. Products of doubly stochastic matrices stay doubly stochastic, so mixing preserves signal scale with depth. The AdamW-trained routers add $2.95$M parameters, offset by narrowing the FFN to keep size fixed.
+To accommodate the additional $2.95$M parameters introduced by the mHC routers, we reduced the FFN width from $3{,}024$ to $2{,}928$, keeping the total parameter count nearly unchanged. This configuration reduced pilot CE by $26.6$~mN relative to the single-stream control. Although the initial residual $x_0$ had reduced CE by $12.8$~mN in the earlier single-stream pilot, removing it from the four-stream model reduced CE by another $5.3$~mN. The four streams may already preserve different features of the input across layers. Adding the same $x_0$ to all four could then shift their representations in the same direction and disrupt routing. Why the effect of $x_0$ reversed remains unclear, since depth, width and learning rate also differed between the two pilots.
 
-Adding four streams to the $20$-layer model cut pilot CE by $26.6$~mN. Given its $12.8$~mN gain in the single-stream model, we expected removing $x_0$ to hurt; instead, CE fell by another $5.3$~mN ($31.9$~mN total) and memory use dropped. Four streams can carry input features separately through depth, so adding the same $x_0$ to all four may only inject a common offset and perturb the router. This remains a hypothesis, as depth, width, and LR also changed in between.
+\begin{table}[ht]
+  \centering
+  \footnotesize
+  \caption{Pilot CE differences from four-stream mHC without $x_0$.}
+  \label{tab:stream_ablations}
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Modification & $\Delta$CE (mN) \\
+    \midrule
+    Restore $x_0$ & $+5.25$ \\
+    Two streams, FFN $3{,}008$ & $+22.08$ \\
+    Static mixing matrix $M_\ell$ & $+15.04$ \\
+    Polar Express + NorMuon & $-3.00$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
-Both stream count and token-dependent mixing matter. Two streams ran $15\%$ faster but raised CE by $22.1$~mN, and a static $M_\ell$ across tokens was only $1.9\%$ faster while raising CE by $15.0$~mN. Averaging a trained model's streams at block $10$ raised CE by $103$~mN, so they carry different information.
+\textbf{Stream ablations.} We investigated whether all four residual streams were necessary and whether their mixing weights needed to depend on the input token. Reducing the number of streams from four to two, while reallocating the saved parameters to the FFN, increased CE by $22.1$~mN. Replacing the token-dependent mixing matrix $M_\ell$ with a learned matrix shared across tokens increased CE by $15.0$~mN (Table~\ref{tab:stream_ablations}).
 
-\subsection{What Did Not Work}
+\subsection{Additional Experiments and Negative Results}
 \label{sec:negative}
 
-Most ideas did not survive the pilots: of $43$ controlled comparisons, only $14$ beat their control by more than $5$~mN, $22$ stayed within $5$~mN, and $7$ lost over $5$~mN. Rejected ideas ($\Delta$CE in parentheses): multi-token prediction~\cite{gloeckle2024mtp} ($-0.7$/$+0.2$~mN, hard/soft targets), causal $n$-gram embeddings replacing or mixed into the PLE~\cite{roy2022ngrammer} ($-1.1$ and $+0.5$~mN), a size-matched SwiGLU FFN~\cite{shazeer2020glu} ($+1.2$~mN), and running four middle blocks twice ($+8.9$~mN, $15\%$ slower). Optimizer tweaks (cautious weight decay~\cite{chen2025cautiouswd}, NorMuon~\cite{li2025normuon}, weight averaging) also fell short. Polar Express~\cite{amsel2025polar} (another orthogonalization for Muon) plus NorMuon gained $8.3$~mN with $x_0$ but only $3.0$~mN without it, so we kept plain Muon.
+Of the $43$ pilot comparisons, $14$ improved validation CE by more than $5$~mN, while $22$ remained within $\pm5$~mN of their respective controls and seven performed worse by more than $5$~mN.
+
+Multi-token prediction with hard and soft targets~\cite{gloeckle2024mtp}, causal bigram embeddings~\cite{roy2022ngrammer}, and increased global attention frequency yielded improvements of at most $1.2$~mN.
+
+Several candidates outperformed their controls during intermediate stages of training. At $205$M tokens, Hubble trailed its full-softmax counterpart by $31.5$~mN. Once both models were trained using full softmax during cooldown, Hubble recovered the entire gap and finished $2.1$~mN ahead. Extending the cooldown from $30\%$ to $45\%$ of the training budget produced a similar reversal, turning a $64.3$~mN advantage at $205$M tokens into a $3.2$~mN deficit at completion. We observed the same behavior on a smaller scale with SwiGLU~\cite{shazeer2020glu} and reduced weight decay.
+
+Finally, combining Polar Express~\cite{amsel2025polar}, momentum warmup and NorMuon~\cite{li2025normuon} improved CE by $8.3$~mN with $x_0$. Repeating the experiment after removing $x_0$ reduced the observed improvement to $3.0$~mN. Since the latter gain fell below our $5$~mN selection threshold, we retained standard Muon for our final configuration, \textbf{Webb}.
