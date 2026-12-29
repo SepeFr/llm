@@ -31,7 +31,7 @@ We use the **supplied assignment 3B baseline** (`baselines/3b/`, `146,496,016` p
 - Disclosed software/systems differences: both 3B runs executed on single `NVIDIA GeForce RTX 3090 (24 GB, 300 W)` instances with `Driver 610.57.04 / CUDA 12.8 / torch==2.8.0+cu128 / flash-attn==2.8.3 / liger-kernel==0.8.4` and `2` layers of MLP gradient checkpointing (`--grad-ckpt-mode mlp --grad-ckpt-layers 2`) to stay safely within `24 GiB` VRAM without altering the logical batch or mathematical gradients.
 
 ### Modifications tested and rationale
-Selected strictly by a pre-registered promotion threshold (`Δ ≤ −0.005` nats in isolated `300M` pilots in [`esperimento_2/RESULTS_PHASE_A.md`](../esperimento_2/RESULTS_PHASE_A.md) and [`esperimento_3/README.md`](../esperimento_3/README.md)):
+Selected strictly by a pre-registered promotion threshold (`Δ ≤ −0.005` nats in isolated `300M` pilots in [`esperimento_2/RESULTS_PHASE_A.md`](../esperimento_2/README.md) and [`esperimento_3/README.md`](../esperimento_3/README.md)):
 
 1. **Symmetric `2.0×` Peak Learning Rate (`--lr 1.2e-3 --muon-lr 1.6e-3`, stock `linear` WSD cooldown):**
    - Stock MiniPLE uses `6e-4 / 8e-4` (AdamW / Muon). Under Warmup-Stable-Decay (WSD), a higher stable LR encourages broader basin exploration and implicit regularization during the `2.1B`-token plateau, followed by sharp convergence during the `900M`-token linear decay (Hägele et al., 2024; Hu et al., 2024).
@@ -41,7 +41,7 @@ Selected strictly by a pre-registered promotion threshold (`Δ ≤ −0.005` nat
    - At initialization the model is functionally identical to stock MiniPLE (`0` disruption at step 0), while giving deep layers a direct gradient highway to lexical representations (`−0.0128` nats isolated at `300M`).
 3. **Widened `ReLU²` MLP (`--d-ff 3696`, only in `v5_combined`):**
    - Expands `d_ff` from `3072` to `3696` (`+624` hidden units, aligned to `16` for Tensor Cores), adding `14,376,960` trainable parameters (`+9.81%`, leaving `272,605` parameters of headroom below the Track A `161,145,617` upper bound). Isolated `300M` gain: `−0.0141` nats.
-4. **Architectural & Residual Redesign in `v8_mhc4_no_x0` (promoted from `300M` Experiment 4 pilots in [`esperimento_4/REPORT.md`](../esperimento_4/REPORT.md)):**
+4. **Architectural & Residual Redesign in `v8_mhc4_no_x0` (promoted from `300M` Experiment 4 pilots in [`esperimento_4/REPORT.md`](../esperimento_4/README.md)):**
    - **Rebalanced backbone (`20` layers, `d_model = 768`, `12/4` GQA heads, `d_ff = 2928`, `PLE16`):** Reallocates parameters from the oversized `PLE64` table (`~10.5M` params) into deeper/wider Transformer compute (`20L × 768`), keeping total parameters at `160,795,240` (`77,772` *fewer* than `v5_combined`).
    - **4-stream dynamic Manifold-Constrained Hyper-Connections (`--mhc-streams 4 --mhc-sinkhorn-iters 20`, no `--x0-residual`):** Replaces the single residual stream + `x0` shortcut with 4 parallel residual streams mixed via doubly-stochastic matrices (20 Sinkhorn-Knopp iterations, upgraded to exact division-free log-domain Sinkhorn in commit `833bc8e`). Removing `x0_residual` improved `300M` CE by a further `−0.0053` nats (`3.3201 → 3.3149`) while saving VRAM.
    - **Symmetric `2.5×` Peak LR (`--lr 1.5e-3 --muon-lr 2.0e-3`, stock `linear` cooldown):** Promoted in Experiment 4 (`v7_lr25x`, `−0.0117` nats at `300M`).
@@ -61,7 +61,7 @@ Selected strictly by a pre-registered promotion threshold (`Δ ≤ −0.005` nat
 ## 3. Reproduction
 
 ### Environment, code revisions, and correctness checks
-- **Repository & revisions:** `v5_combined` ran at commit `1ac6684` (branch `fra`), `v5_iso` ran at commit `1ac6684` (branch `fra`), and `v8_mhc4_no_x0` ran on branch `leo-rtx3070ti` starting at commit `9949979` (steps `0→7,563`) and cleanly resuming from `latest.pt` (step `7,500→18,310`) at commit `833bc8e` (exact division-free log-domain Sinkhorn-Knopp fixing an FP32 exp-space backward underflow at step `7,563`, `63` replayed steps / `10.32M` tokens).
+- **Repository & revisions:** `v5_combined` and `v5_iso` ran on the Experiment 2/3 codebase (commit `1ac6684` on `main`), and `v8_mhc4_no_x0` started at commit `9949979` (steps `0→7,563`) and cleanly resumed from `latest.pt` (step `7,500→18,310`) at commit `833bc8e` (exact division-free log-domain Sinkhorn-Knopp fixing an FP32 exp-space backward underflow at step `7,563`, `63` replayed steps / `10.32M` tokens).
 - **Pre-run verification (all PASS):**
   - `python3 scripts/check_starter.py` → PASS
   - `python3 scripts/verify_artifacts.py --checkpoints none` → PASS

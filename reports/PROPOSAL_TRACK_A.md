@@ -1,4 +1,6 @@
-# Experiment proposal
+# Track A — Experiment Proposal
+
+> **Nota storica:** proposta sperimentale redatta per le fasi iniziali (Esperimenti 1–2). Per i risultati finali verificati al budget completo `3B` (**Hubble ISO**, **Hubble**, **Webb**) consultare [`final_3b/REPORT.md`](../final_3b/REPORT.md) e [`report/main.pdf`](../report/main.pdf).
 
 - **Team / authors:** MiniPLE Track A team
 - **Primary track (A/B/C/D/E/F; specify D objective or F starting condition):** **Track A — Quality at equal tokens** (lower fixed held-out full-vocabulary next-token cross-entropy at the exact `2,999,910,400`-token budget, starting from random weights).
@@ -153,7 +155,7 @@ The first result (`pilot_300m_v3_lr15x_control`) was a dramatic turning point:
 
 Following `docs/TRACKS.md` ("start with one mechanism... isolate one change") and `docs/READING.md` §9, we organized Experiment 2 Phase A into **four orthogonal mechanism families** (`8` isolated runs, each changing **exactly one factor** relative to `pilot_300m_v3_lr15x_control = 3.4455`):
 
-> See the [standalone Phase A design](../esperimento_2/PHASE_A.md) and [run ledger](../esperimento_2/RUNS.md) for the implemented checkpoint indices, launcher settings, and evidence status.
+> See the [standalone Phase A design](../esperimento_2/README.md) and [run ledger](../esperimento_2/README.md) for the implemented checkpoint indices, launcher settings, and evidence status.
 
 #### Family 1: WSD Cooldown Schedule Curvature (`v4_cooldown_sqrt`, `v4_cooldown_cosine`)
 - **Thinking process:** Under WSD (Warmup–Stable–Decay), the final 30% cooldown (`550` steps at 300M; `5,493` steps at 3B) is where validation CE drops sharpest (from `~3.80` down to `3.4455`). When peak LR is elevated (`1.5×`), stock linear decay $f_{\text{lin}}(u) = 1 - u$ ($u \in [0, 1]$) keeps the LR high for a long portion of early cooldown and then drops steeply near zero. Hägele et al. (arXiv:2405.18392) proved empirically across multiple scales that the convex **`1 - sqrt(u)`** cooldown $f_{\text{sqrt}}(u) = 1 - \sqrt{u}$ drops LR faster right after leaving the stable plateau (reducing noise quickly as full-softmax + L3 50/25/25 mixture begins) while spending more steps in the low-LR fine-settling basin. By contrast, **`cosine`** $f_{\text{cos}}(u) = \frac{1}{2}(1 + \cos(\pi u))$ starts gently (zero initial slope), decays smoothly through the middle, and also tapers softly near zero. Testing *both* brackets both sides of linear decay!

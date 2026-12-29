@@ -1,3 +1,63 @@
+## Track A Submission Summary (`main`)
+
+This repository contains our **Track A (Quality at equal tokens)** submission for the MiniPLE Challenge: training a language model from random initialization (`seed = 1337`) on the exact canonical 3B corpus (`2,999,910,400` targets, `18,310` steps, `baselines/3b/data.sha256` verified `6/6 OK`) within the `±10%` parameter band (`≤ 161,145,617` parameters).
+
+### Verified 3B Results (1× RTX 3090, BF16, Frozen `val_l2` `128 × 2048`)
+
+| Model | Key Changes | Parameters | Frozen Val CE ↓ | Δ vs Baseline | PPL ↓ | HellaSwag `acc_norm` | Official 4-Task Macro Avg |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **Baseline 3B** *(supplied)* | Stock (`18L, d=640, PLE64, d_ff=3072, LR 1×`) | 146,496,016 | `3.008244` | `—` | `20.25` | `32.60%` | `44.61%` |
+| **Hubble ISO** (`v5_iso`) | Iso-param ablation (`LR 2.0×`, `--x0-residual`) | 146,496,052 | `2.978672` | `−0.029572` | `19.66` | `33.89%` | `44.63%` |
+| **Hubble** (`v5_combined`) | `LR 2.0×`, `--x0-residual`, `d_ff=3696` | 160,873,012 | `2.956198` | `−0.052046` | `19.22` | `34.39%` | `44.77%` |
+| **Webb** (`v8_mhc4_no_x0`) | `20L, d=768, 12/4 heads, PLE16, d_ff=2928, mHC4, LR 2.5×` | 160,795,240 | **`2.890307`** | **`−0.117937`** | **`18.00`** | **`36.27%`** | **`47.11%`** |
+
+*4-Task Macro Avg follows the protocol metrics: HellaSwag `acc_norm`, PIQA `acc`, ARC-Easy `acc`, ARC-Challenge `acc_norm` (raw 4-task accuracy mean: `42.59% → 42.88% → 43.17% → 45.14%`). All 3B results are single-seed (`seed = 1337`) on the public frozen `val_l2` development holdout.*
+
+### Key Deliverables & Folder Map
+
+| Folder / File | What's inside |
+|---|---|
+| [`report/main.pdf`](report/main.pdf) | **Final Track A Report** (CVPR format, 2 pages + references; LaTeX sources in [`report/`](report/main.tex)) |
+| [`slides/main.pdf`](slides/main.pdf) | **Final Presentation Slides** (Beamer PDF; LaTeX sources & plot scripts in [`slides/`](slides/main.tex)) |
+| [`final_3b/`](final_3b/README.md) | **Verified 3B Runs & Extended Technical Report ([`REPORT.md`](final_3b/REPORT.md)):** raw logs, `metrics.jsonl`, `validation.json`, `evaluation.json`, plots, and statistical analysis for **Webb**, **Hubble**, and **Hubble ISO** |
+| [`reports/`](reports/README.md) | Track A proposal, FP16/Liger & Muon root-cause analyses, and structured 3B `result.json` metadata (`result_track_a_3b_*.json`) |
+| [`esperimento_1/`](esperimento_1/README.md) | Experiment 1: Gated Attention $G_1$ vs. Attention Sinks (`300M` pilots, unified report & raw `results/`) |
+| [`esperimento_1b/`](esperimento_1b/README.md) | Experiment 1B: `1.5×` peak LR breakthrough on stock control and $G_1$ (`300M` pilots, unified report & raw `results/`) |
+| [`esperimento_2/`](esperimento_2/README.md) | Experiment 2: cooldown geometry, `2.0×` peak LR, `x0`/value residuals, FFN width, and `Hubble` (`v5_combined`) (`300M` pilots & raw `results/`) |
+| [`esperimento_3/`](esperimento_3/README.md) | Experiment 3: Causal N-Gram PLE and Hard/Soft MTP (`5/5` pilots, negative results & raw `results/`) |
+| [`esperimento_4/`](esperimento_4/README.md) | Experiment 4: `PLE → backbone` reallocation (`20L, d=768, PLE16`), `mHC4`, `x0` ablation, `v9–v11` screening (`Webb` selection, full ledger & raw `results/`) |
+| [`performance/`](performance/README.md) | Systems optimization reports, including exact Triton `custom_op` `mHC4` kernels (`2.46×` speedup on RTX 3090, `0` graph breaks) |
+
+### Reproducing the Flagship Model (**Webb** / `v8_mhc4_no_x0`)
+
+After preparing and verifying `data/ultrafineweb_3b` per [`docs/SETUP.md`](docs/SETUP.md):
+
+```bash
+OMP_NUM_THREADS=4 TORCHINDUCTOR_COMPILE_THREADS=4 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+.venv/bin/python -u train.py \
+  --data-dir data/ultrafineweb_3b --out-dir runs/track_a_3b_v8_mhc4_no_x0 \
+  --stage1-tokens 2100000000 --decay-tokens 900000000 --mix-start-tokens 1500000000 --warmup-tokens 10000000 \
+  --micro-batch 20 --physical-micro-batch 10 --grad-accum 4 --seq-len 2048 \
+  --lr 1.5e-3 --muon-lr 2.0e-3 --cooldown-schedule linear \
+  --n-layers 20 --d-model 768 --n-heads 12 --n-kv-heads 4 --d-ff 2928 --ple-dim 16 \
+  --mhc-streams 4 --mhc-sinkhorn-iters 20 \
+  --attn flash --loss-backend liger --dtype bf16 --sampled-softmax pr360 --full-softmax-at-decay \
+  --ce-chunk-size 4096 --compile --compile-mode max-autotune-no-cudagraphs \
+  --log-interval 10 --eval-interval 250 --eval-sequences 128 --save-interval 500 --seed 1337
+```
+
+**Final checkpoint SHA256 (`final_l3_mix.pt`, 1,441,513,491 bytes, hosted separately outside Git):**
+`946503fc794f31432ea9b3075a980805227fd366b822139de90d5e65e960d0e9`
+
+To evaluate or generate from a saved checkpoint:
+```bash
+.venv/bin/python scripts/evaluate_loss.py --checkpoint runs/track_a_3b_v8_mhc4_no_x0/final_l3_mix.pt --batch-size 20 --dtype bf16
+.venv/bin/python scripts/evaluate.py --checkpoint runs/track_a_3b_v8_mhc4_no_x0/final_l3_mix.pt --data-dir baselines/validation
+.venv/bin/python scripts/generate.py --checkpoint runs/track_a_3b_v8_mhc4_no_x0/final_l3_mix.pt --data-dir baselines/validation --prompt "The history of science shows that" --max-new-tokens 64 --temperature 0
+```
+
+---
+
 # MiniPLE: small language models, measurable improvements
 
 Build and test an improvement to a **146,496,016-parameter language model** on **one NVIDIA RTX 3090 (24 GB)**. Choose one main track, state a hypothesis, run controlled experiments, and explain what the evidence supports. A well-explained negative result is a valid research outcome.

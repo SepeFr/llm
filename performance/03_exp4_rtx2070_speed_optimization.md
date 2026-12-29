@@ -10,7 +10,7 @@
 
 ## 1. Deep Profiling Diagnosis (Faithful `train.py` Emulation)
 
-Running [`performance/deep_profile_training.py`](deep_profile_training.py) (real `MemmapTokenLoader`, `CandidateBuilder.build` + pinned H2D, `torch.compile`, `GradScaler`, `clip_grad_norm_`, `MuonAdamW`) on `v5_combined` (`160.87M`, `d_ff=3696`) and `d4a_swiglu` (`160.87M`, `d_ff=2464`):
+Running `performance/deep_profile_training.py` (real `MemmapTokenLoader`, `CandidateBuilder.build` + pinned H2D, `torch.compile`, `GradScaler`, `clip_grad_norm_`, `MuonAdamW`) on `v5_combined` (`160.87M`, `d_ff=3696`) and `d4a_swiglu` (`160.87M`, `d_ff=2464`):
 
 - **Zero CPU/data bottleneck:** `data_and_cand_ms = 1.4 – 3.9 ms` (`0.0–0.1%`), `unscale_clip_ms = 9.0 ms` (`0.1%`), `opt_step_ms = 103 ms` (`1.5%`), **`fwd_bwd_ms = 98.2–98.5%`**.
 - **Top 4 CUDA Hotspots discovered:**
@@ -51,6 +51,6 @@ Post-Opt 9/10/11, **`96.1%`** of wall-time is pure hardware-saturated compute: *
 ---
 
 ## 4. Verification & Reproducibility Artifacts
-- Deep profiler: [`performance/deep_profile_training.py`](deep_profile_training.py)
-- Micro-benchmarks: [`performance/bench_opt9_hypotheses.py`](bench_opt9_hypotheses.py) · [`performance/bench_opt10_ce.py`](bench_opt10_ce.py) · [`performance/bench_opt10b_hybrid_liger.py`](bench_opt10b_hybrid_liger.py)
+- Deep profiler: `performance/deep_profile_training.py`
+- Micro-benchmarks: `performance/bench_opt9_hypotheses.py` · `performance/bench_opt10_ce.py` · `performance/bench_opt10b_hybrid_liger.py`
 - Equivalence + fuzz test suite: [`tests/test_opt9_opt10_equivalence.py`](../tests/test_opt9_opt10_equivalence.py) (`131/131` total tests PASS in `68.4s`)

@@ -42,7 +42,8 @@
     "optimizer_and_schedule": "Muon (peak_lr=2.0e-3, momentum=0.95, ns_steps=5, wd=0.1) + AdamW (peak_lr=1.5e-3, beta1=0.9, beta2=0.95, wd=0.0); WSD with 10M warmup (62 steps), 2.1B stable, 900M linear cooldown",
     "precision": "bfloat16 (FlashAttention-2 + Liger fused CE + custom Triton N=4 mHC & log-domain Sinkhorn kernels)",
     "eval_grid_tokens": 40960000,
-    "all_attempts_gpu_hours": 19.1559
+    "all_attempts_gpu_hours": 42.77,
+    "this_run_gpu_hours": 19.1559
   },
   "evaluation": {
     "final_ce": 2.8903067260980606,
