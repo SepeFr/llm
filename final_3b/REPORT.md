@@ -1,8 +1,11 @@
 # Track A Final Report — Quality at Equal Tokens (`v8_mhc4_no_x0`, `v5_combined`, & `v5_iso` at 3B)
 
-> **Track:** Track A — Quality at equal tokens (`2,999,910,400` exact non-padding tokens, `18,310` steps, `seed = 1337`, random initialization from scratch)  
+> **Track:** Track A — Quality at equal tokens (`2,999,910,400` retained targets, `18,310` steps, `seed = 1337`, random initialization from scratch)
+>
+> **Exposure accounting.** Hubble and Hubble ISO met the exact exposure budget. Webb consumed 3,010,232,320 targets including replay (+0.344%). Tables and curves use the retained trajectory. [Restart details](../README.md#webb-restart-and-token-accounting).
+>
 > **Primary target:** Frozen full-vocabulary next-token cross-entropy on `val_l2.bin` (`128 × 2048 = 262,144` tokens) **≤ `3.0082439556717873`** (`PPL 20.2518`)  
-> **Primary outcome:** **TARGET MET WITH WIDE MARGIN** across all three 3B runs, led by the new flagship candidate **`v8_mhc4_no_x0`** (**`2.8903067`**, **`−0.1179372` nats** vs Baseline, **`−0.0658917` nats** vs `v5_combined`, **`PPL 17.9988`**, `−11.12%` PPL vs Baseline), ahead of **`v5_combined`** (**`2.9561984`**, `−0.0520455` nats, `PPL 19.2247`) and the exact iso-parameter ablation **`v5_iso`** (**`2.9786722`**, `−0.0295718` nats, `PPL 19.6617`, `+36` scalar params).
+> **Primary outcome:** All three runs beat the CE target. The lowest CE came from **`v8_mhc4_no_x0`** (**`2.8903067`**, **`−0.1179372` nats** vs Baseline, **`−0.0658917` nats** vs `v5_combined`, **`PPL 17.9988`**, `−11.12%` PPL vs Baseline), ahead of **`v5_combined`** (**`2.9561984`**, `−0.0520455` nats, `PPL 19.2247`) and the exact iso-parameter ablation **`v5_iso`** (**`2.9786722`**, `−0.0295718` nats, `PPL 19.6617`, `+36` scalar params).
 
 ---
 
@@ -25,10 +28,10 @@
 ## 2. Method
 
 ### Baseline and controlled variables
-We use the **supplied assignment 3B baseline** (`baselines/3b/`, `146,496,016` parameters, `CE = 3.0082439556717873`) as the unchanged control arm. Per [`docs/PROTOCOL.md`](../docs/PROTOCOL.md), parity conditions are fully satisfied:
+We use the **supplied assignment 3B baseline** (`baselines/3b/`, `146,496,016` parameters, `CE = 3.0082439556717873`) as the unchanged control arm. The comparison uses the [protocol](../docs/PROTOCOL.md) with the Webb replay exception described above.
 - All **6/6** canonical SHA256 hashes in `data/ultrafineweb_3b` match [`baselines/3b/data.sha256`](../baselines/3b/data.sha256) bit-for-bit (`stage1_l2.bin`, `decay_l2.bin`, `decay_l3_qa.bin`, `decay_l3_style.bin`, `val_l2.bin`, `tokenizer.json`).
-- Frozen tokenizer (`78025606...104272`), frozen validation stream (`cd9b0e5c...81a8`, `128 × 2048 = 262,144` tokens), source order, stage mixture (`stage1_l2`: `1,499,955,200`; `decay_l2`: `899,973,120`; `decay_l3_qa`: `299,991,040`; `decay_l3_style`: `299,991,040`), logical batch size (`20 × 4 × 2048 = 163,840` tokens/step), token budget (`2,999,910,400` tokens, `18,310` steps), sampled-softmax schedule (`pr360` + `--full-softmax-at-decay`), precision (`BF16`, FlashAttention-2, Liger fused CE), and seed (`1337`) are held identical.
-- Disclosed software/systems differences: both 3B runs executed on single `NVIDIA GeForce RTX 3090 (24 GB, 300 W)` instances with `Driver 610.57.04 / CUDA 12.8 / torch==2.8.0+cu128 / flash-attn==2.8.3 / liger-kernel==0.8.4` and `2` layers of MLP gradient checkpointing (`--grad-ckpt-mode mlp --grad-ckpt-layers 2`) to stay safely within `24 GiB` VRAM without altering the logical batch or mathematical gradients.
+- Frozen tokenizer (`78025606...104272`), frozen validation stream (`cd9b0e5c...81a8`, `128 × 2048 = 262,144` tokens), source order, stage mixture (`stage1_l2`: `1,499,955,200`; `decay_l2`: `899,973,120`; `decay_l3_qa`: `299,991,040`; `decay_l3_style`: `299,991,040`), logical batch size (`20 × 4 × 2048 = 163,840` tokens/step), retained schedule (`2,999,910,400` tokens, `18,310` steps), sampled-softmax schedule (`pr360` + `--full-softmax-at-decay`), precision (`BF16`, FlashAttention-2, Liger fused CE), and seed (`1337`) are held identical.
+- All three runs used a single 24 GB RTX 3090, CUDA 12.8, PyTorch 2.8.0+cu128, flash-attn 2.8.3 and liger-kernel 0.8.4. Hubble and Hubble ISO used driver 610.57.04, a 300 W power limit and MLP gradient checkpointing in two layers. Webb used driver 595.99.02, a 350 W power limit and no gradient checkpointing.
 
 ### Modifications tested and rationale
 Selected strictly by a pre-registered promotion threshold (`Δ ≤ −0.005` nats in isolated `300M` pilots in [`esperimento_2/RESULTS_PHASE_A.md`](../esperimento_2/README.md) and [`esperimento_3/README.md`](../esperimento_3/README.md)):
@@ -127,7 +130,7 @@ python3 final_3b/analyze_and_plot.py
 
 ### Primary results table (Track A — 2,999,910,400 tokens, seed 1337)
 
-| Configuration | Total / trainable params | Consumed tokens | Fixed CE (nats ↓) | Perplexity (↓) | Bits/tok (↓) | Δ CE vs Control | Target reached? | Qualifying crossing (prev → qual) | Time to target | Total GPU-hours | Peak VRAM (alloc / res) |
+| Configuration | Total / trainable params | Retained targets | Fixed CE (nats ↓) | Perplexity (↓) | Bits/tok (↓) | Δ CE vs Control | CE target reached? | Qualifying crossing (prev → qual) | Time to target | Total GPU-hours | Peak VRAM (alloc / res) |
 |---|---:|---:|---:|---:|---:|---:|---|---|---:|---:|---:|
 | **Control: Baseline 3B** *(supplied)* | `146,496,016` | `2,999,910,400` | `3.0082440` | `20.2518` | `4.3400` | `—` | Reference | step `18,310` (`3.000B`, `3.008244`) | `10.58 h` *(end)* | `10.58 h` | `19.25 GiB` *(rep.)* |
 | **Ablation: `v5_iso`** *(measured)* | `146,496,052` | `2,999,910,400` | **`2.9786722`** | **`19.6617`** | **`4.2973`** | **`−0.0295718`** | **YES** | step `17,250` (`2.826B`, `3.010514`) → **`17,500` (`2.867B`, `3.000742`)** | `10.81 h` | `11.35 h` | `18.76 / 18.78 GiB` |
@@ -190,7 +193,7 @@ Pairwise two-sided **Wald z-tests** computed from `lm_eval` standard errors (`fi
      - `d_ff: 3072 → 3696` (`v5_combined − v5_iso`) acts as a **schedule-invariant capacity offset** of `−0.021` to `−0.023` nats from `1.5B` through `3.0B` (and scaled cleanly from `−0.0141` nats at `300M` to `−0.0225` nats at `3B` as the model became more capacity-limited).
      - `LR 2.0× + --x0-residual` (`v5_iso − Baseline`) is **slightly worse** (`+0.0032` nats) at the end of the `2.1B` high-LR stable phase due to higher iterate noise, then **drops `−0.0328` nats** relative to Baseline during the `900M`-token linear cooldown. This directly validates the WSD high-LR basin hypothesis at 3B scale — and explains why evaluating a high-LR WSD run *before* cooldown would yield a false negative.
 2. **Could confounds explain the result?**
-   - **Data / tokenizer / batch / precision:** Ruled out — 6/6 canonical SHA256 hashes match, logical batch (`163,840` tok/step) and BF16+FA2+Liger stack are identical, and `grad-ckpt` does not change mathematical gradients.
+   - **Data / tokenizer / batch / precision:** 6/6 canonical SHA256 hashes match, logical batch (`163,840` tok/step) and BF16+FA2+Liger stack are identical, and `grad-ckpt` does not change mathematical gradients.
    - **Benchmark noise vs real signal:** On the `10,042`-example HellaSwag benchmark (lowest variance and strongest correlation with LM perplexity), the improvement scales monotonically with CE (`32.60%` → `33.89%` → `34.39%`, reaching `p = 0.0074` for `v5_combined`). On the smaller `1.2k–2.4k` tasks (`PIQA`, `ARC-Easy`, `ARC-Challenge`), `±1 stderr` is `1.0–1.3 pp` (`95% CI` width `~6–7 pp`), so all observed `±0.3–0.6 pp` shifts are pure sampling noise (`|z| ≤ 0.41`, `p ≥ 0.68`).
 3. **Summary of negative & below-threshold experiments (why they were excluded):**
    - **Experiment 1 (`esperimento_1/`):** Gated Attention (`G1` SDPA gate) vs Attention Sink — failed to beat the tuned baseline at `300M` and added overhead; excluded.
@@ -208,14 +211,14 @@ Pairwise two-sided **Wald z-tests** computed from `lm_eval` standard errors (`fi
   - `track_a_3b_v5_iso`: `11.35` GPU-h training (`40,872 s`) + `~0.04` GPU-h eval/plots (`0` interruptions, `0` replayed tokens).
   - `track_a_3b_v8_mhc4_no_x0`: `19.16` GPU-h active training (`68,961 s`; `20.52 h` wall-clock including step-`7,563` Sinkhorn fix & resume from `latest.pt` step `7,500`, `63` replayed steps / `10.32M` tokens) + `~0.08` GPU-h eval/plots.
   - **Total 3B compute:** **`~42.77` RTX-3090 GPU-hours**.
-- **300M pilot campaign (local RTX 2070 / RTX 3070 Ti):** Experiments 1, 1B, 2 (Phase A & B), and 3 (`~18` pilot runs across development GPUs, documented in [`esperimento_1/`](../esperimento_1/README.md), [`esperimento_1b/`](../esperimento_1b/README.md), [`esperimento_2/`](../esperimento_2/README.md), [`esperimento_3/`](../esperimento_3/README.md)).
+- **Development runs.** Experiments 1–4 including 1B, setup, failures and partial runs account for an estimated 217.64 GPU-hours. The [campaign ledger](../reports/README.md#compute-accounting) estimates 260.41 GPU-hours including the three final runs and their evaluations.
 - **Data preparation:** `~38 min` CPU/network once (`data/ultrafineweb_3b`, reused identically across all runs).
 - **Inherited pretraining:** `0` tokens (all runs initialized from random weights).
 
 ### Limitations and next experiment
-1. **Single-seed 3B runs (`seed = 1337`):** Both `v5_combined` and `v5_iso` are single-seed at 3B scale and must be labelled preliminary, although the `−0.0520` and `−0.0296`-nat margins are `>10×` larger than typical seed variance on `262k`-token frozen validation (`~0.002–0.003` nats) and are corroborated by HellaSwag (`p = 0.0074`).
+1. **Single seed.** All three final runs used seed 1337. We cannot estimate variation across training seeds.
 2. **Joint `LR 2.0× + x0_residual` in `v5_iso`:** `v5_iso` isolates optimization+residual from `d_ff`, but does not separately ablate `x0_residual` alone at 3B (it was isolated at `300M` as `−0.0128` nats).
-3. **Checkpoint VRAM safety margin:** Both 3B runs used `2` MLP grad-ckpt layers (`+0.77 h` for `v5_iso`, `+1.46 h` for `v5_combined` vs baseline); disabling grad-ckpt on `v5_iso` would recover throughput (~`10.6 h`, matching baseline wall-time while keeping `−0.0296` nats!).
+3. **Runtime comparisons.** Different checkpointing settings, drivers and power limits confound direct speed comparisons across the three runs.
 4. **Proposed next experiment:** Run a **second seed (`seed = 42`) of `v5_combined`** (or a `d_ff=3072`, `LR 2.0×` run *without* `x0_residual` and *without* grad-ckpt) to establish multi-seed variance at 3B and verify whether `v5_iso` without grad-ckpt simultaneously wins Track C (time-to-target).
 
 ---

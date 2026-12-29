@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "verified_track_a_3b_candidate",
+  "status": "verified_ce_with_replay_over_budget",
   "track": "A",
   "run_name": "track_a_3b_v8_mhc4_no_x0",
   "hypothesis": "Replacing the v5_combined architecture (18L, d_model=640, PLE64, d_ff=3696, x0_residual, LR 2.0x) with a deeper/wider backbone (20L, d_model=768, 12/4 heads, d_ff=2928, PLE16), 4-stream dynamic Manifold-Constrained Hyper-Connections (mHC4, 20 Sinkhorn-Knopp iterations, no x0_residual), and 2.5x symmetric peak LR (AdamW 1.5e-3 / Muon 2.0e-3) within the same <=161.15M Track A parameter budget (160,795,240 params, +9.76% vs baseline) substantially lowers full-vocabulary frozen validation CE and improves all four zero-shot benchmarks over both Baseline 3B and v5_combined.",
@@ -13,7 +13,7 @@
   "parameters": {
     "unique_total_during_training": 160795240,
     "trainable": 160795240,
-    "active_per_token": 160795240,
+    "active_per_token": 150309800,
     "auxiliary": 0,
     "deployed": 160795240
   },
@@ -26,15 +26,17 @@
       "Ultra-FineWeb L3 @ bc3b1ba986fcaef6871b9790a413b16267c2de0f"
     ],
     "mixture_by_token_count": {
-      "stage1_l2.bin": 1499955200,
+      "stage1_l2.bin": 1510277120,
       "decay_l2.bin": 899973120,
       "decay_l3_qa.bin": 299991040,
       "decay_l3_style.bin": 299991040
     },
-    "nonpadding_token_exposures": 2999910400,
+    "nonpadding_token_exposures": 3010232320,
     "replayed_tokens": 10321920,
     "auxiliary_prediction_events": 0,
-    "sft_unmasked_response_tokens": null
+    "sft_unmasked_response_tokens": null,
+    "retained_training_targets": 2999910400,
+    "within_track_a_exposure_budget": false
   },
   "training": {
     "effective_batch_tokens": 163840,
@@ -42,7 +44,7 @@
     "optimizer_and_schedule": "Muon (peak_lr=2.0e-3, momentum=0.95, ns_steps=5, wd=0.1) + AdamW (peak_lr=1.5e-3, beta1=0.9, beta2=0.95, wd=0.0); WSD with 10M warmup (62 steps), 2.1B stable, 900M linear cooldown",
     "precision": "bfloat16 (FlashAttention-2 + Liger fused CE + custom Triton N=4 mHC & log-domain Sinkhorn kernels)",
     "eval_grid_tokens": 40960000,
-    "all_attempts_gpu_hours": 42.77,
+    "all_attempts_gpu_hours": 260.41,
     "this_run_gpu_hours": 19.1559
   },
   "evaluation": {
@@ -52,20 +54,89 @@
     "preceding_evaluation": {
       "step": 15000,
       "tokens": 2457600000,
-      "loss": 3.012307196855545,
-      "perplexity": 20.334254659023978
+      "loss": 3.012307271361351,
+      "perplexity": 20.334262503637827
     },
     "qualifying_evaluation": {
       "step": 15250,
       "tokens": 2498560000,
-      "loss": 3.005315214395523,
-      "perplexity": 20.192574074841458
+      "loss": 3.0053151324391365,
+      "perplexity": 20.192578429938937
     },
     "actual_evaluation_token_positions": [
       40960000,
+      81920000,
+      122880000,
+      163840000,
+      204800000,
+      245760000,
+      286720000,
+      327680000,
+      368640000,
+      409600000,
+      450560000,
+      491520000,
+      532480000,
+      573440000,
+      614400000,
+      655360000,
+      696320000,
+      737280000,
+      778240000,
+      819200000,
+      860160000,
+      901120000,
+      942080000,
+      983040000,
+      1024000000,
+      1064960000,
+      1105920000,
+      1146880000,
+      1187840000,
+      1228800000,
+      1269760000,
+      1310720000,
+      1351680000,
+      1392640000,
+      1433600000,
+      1474560000,
+      1515520000,
+      1556480000,
+      1597440000,
+      1638400000,
+      1679360000,
+      1720320000,
+      1761280000,
+      1802240000,
+      1843200000,
+      1884160000,
+      1925120000,
+      1966080000,
+      2007040000,
+      2048000000,
       2088960000,
+      2129920000,
+      2170880000,
+      2211840000,
+      2252800000,
+      2293760000,
+      2334720000,
+      2375680000,
+      2416640000,
       2457600000,
       2498560000,
+      2539520000,
+      2580480000,
+      2621440000,
+      2662400000,
+      2703360000,
+      2744320000,
+      2785280000,
+      2826240000,
+      2867200000,
+      2908160000,
+      2949120000,
+      2990080000,
       2999910400
     ],
     "checkpoint_sha256": "946503fc794f31432ea9b3075a980805227fd366b822139de90d5e65e960d0e9",
@@ -108,28 +179,30 @@
   },
   "timing": {
     "definition": "trainer_start_to_complete_with_one_resume_at_step_7500_on_1x_rtx_3090",
-    "process_to_target_seconds": 56946.78,
-    "training_start_to_target_seconds": 68961.38,
+    "process_to_target_seconds": 61861,
+    "training_start_to_target_seconds": 56946.778,
     "wall_clock_total_seconds": 73869.99,
     "compile_cache_policy": "cold_cache_max_autotune_no_cudagraphs",
     "segments_and_interruptions": [
       {
         "segment": 1,
         "steps": "0-7563",
-        "duration_seconds": 27556.0,
+        "duration_seconds": 27548.086,
         "stop_reason": "FP32 exp-space Sinkhorn backward underflow/NaN at step 7563 (blocks.7.mhc_attn.b_res logit spread 170)"
       },
       {
         "segment": 2,
         "steps": "7500-18310",
-        "duration_seconds": 41405.38,
+        "duration_seconds": 41413.298,
         "resume_checkpoint": "runs/track_a_3b_v8_mhc4_no_x0/latest.pt",
         "replayed_steps": 63,
         "fix_commit": "833bc8e (exact division-free log-domain Sinkhorn-Knopp)"
       }
     ],
     "peak_allocated_gib": 19.94,
-    "peak_reserved_gib": 20.23
+    "peak_reserved_gib": 20.23,
+    "training_start_to_complete_seconds": 68961.384,
+    "wall_clock_to_target_seconds": 61855.385
   },
   "environment": {
     "gpu_model_and_uuid": "NVIDIA GeForce RTX 3090 (GPU-8fc67da2-0e4f-1086-fa46-96424c1555ff)",

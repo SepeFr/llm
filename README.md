@@ -1,6 +1,6 @@
 ## Track A Submission Summary (`main`)
 
-This repository contains our **Track A (Quality at equal tokens)** submission for the MiniPLE Challenge: training a language model from random initialization (`seed = 1337`) on the exact canonical 3B corpus (`2,999,910,400` targets, `18,310` steps, `baselines/3b/data.sha256` verified `6/6 OK`) within the `±10%` parameter band (`≤ 161,145,617` parameters).
+This repository contains our **Track A (Quality at equal tokens)** submission for the MiniPLE Challenge: training a language model from random initialization (`seed = 1337`) on the canonical 3B schedule (`2,999,910,400` targets, `18,310` steps, `baselines/3b/data.sha256` verified `6/6 OK`) within the `±10%` parameter band (`≤ 161,145,617` parameters).
 
 ### Verified 3B Results (1× RTX 3090, BF16, Frozen `val_l2` `128 × 2048`)
 
@@ -13,12 +13,26 @@ This repository contains our **Track A (Quality at equal tokens)** submission fo
 
 *4-Task Macro Avg follows the protocol metrics: HellaSwag `acc_norm`, PIQA `acc`, ARC-Easy `acc`, ARC-Challenge `acc_norm` (raw 4-task accuracy mean: `42.59% → 42.88% → 43.17% → 45.14%`). All 3B results are single-seed (`seed = 1337`) on the public frozen `val_l2` development holdout.*
 
+### Webb restart and token accounting
+
+Webb reached **2.890307 CE** after 18,310 retained updates. At step 7,563, extreme router logits caused FP32 underflow in the Sinkhorn backward pass. Training stopped on non-finite gradients. We moved Sinkhorn normalization to the log domain (`833bc8e`) and resumed at step 7,500. The [trainer](train.py#L1126) restored model and optimizer state, the data and sampled-softmax cursors, and RNG state. It cleared gradients before the next update. Work after the saved checkpoint was discarded, so those updates did not accumulate twice in the final weights. The numerical fix can change floating-point results. We have no uninterrupted run establishing bitwise equivalence.
+
+The [protocol](docs/PROTOCOL.md#what-counts-as-a-token) counts replay. The recorded 63 repeated batches (163,840 targets each) added **10,321,920 exposures** to the 2,999,910,400 retained targets, bringing Webb to **3,010,232,320 (+0.344%)**. Report and slide curves use retained targets. Webb has the lowest observed CE, but exceeds the strict exposure budget. **Hubble** achieved **2.956198 CE** at exactly 2,999,910,400 exposures without replay, compared with 3.008244 for the supplied baseline. See the [run log](final_3b/results/track_a_3b_v8_mhc4_no_x0/train.log#L813) and [Webb metadata](reports/result_track_a_3b_v8_mhc4_no_x0.json).
+
+### Compute across experiments
+
+We estimate **260.41 GPU-hours** across the archived campaign. Pilots, failed attempts and checks account for 217.64 hours. The three final runs used 42.55 training hours on RTX 3090 GPUs plus approximately 0.22 hours for separate evaluation and plotting. These totals combine different GPU models without speed normalization.
+
+![Training GPU-hours by experiment](reports/gpu_hours.png)
+
+[Run-level ledger](reports/gpu_hours.csv) · [Calculation, assumptions and exclusions](reports/README.md#compute-accounting)
+
 ### Key Deliverables & Folder Map
 
 | Folder / File | What's inside |
 |---|---|
 | [`report/main.pdf`](report/main.pdf) | **Final Track A Report** (CVPR format, 2 pages + references; LaTeX sources in [`report/`](report/main.tex)) |
-| [`slides/main.pdf`](slides/main.pdf) | **Final Presentation Slides** (Beamer PDF; LaTeX sources & plot scripts in [`slides/`](slides/main.tex)) |
+| [`slides/main.pdf`](slides/main.pdf) | **Submission slides (15 pages, excluding backup slides)** (Beamer PDF; LaTeX sources & plot scripts in [`slides/`](slides/main.tex)) |
 | [`final_3b/`](final_3b/README.md) | **Verified 3B Runs & Extended Technical Report ([`REPORT.md`](final_3b/REPORT.md)):** raw logs, `metrics.jsonl`, `validation.json`, `evaluation.json`, plots, and statistical analysis for **Webb**, **Hubble**, and **Hubble ISO** |
 | [`reports/`](reports/README.md) | Track A proposal, FP16/Liger & Muon root-cause analyses, and structured 3B `result.json` metadata (`result_track_a_3b_*.json`) |
 | [`esperimento_1/`](esperimento_1/README.md) | Experiment 1: Gated Attention $G_1$ vs. Attention Sinks (`300M` pilots, unified report & raw `results/`) |
@@ -46,11 +60,19 @@ OMP_NUM_THREADS=4 TORCHINDUCTOR_COMPILE_THREADS=4 PYTORCH_CUDA_ALLOC_CONF=expand
   --log-interval 10 --eval-interval 250 --eval-sequences 128 --save-interval 500 --seed 1337
 ```
 
-**Final checkpoint SHA256 (`final_l3_mix.pt`, 1,441,513,491 bytes, hosted separately outside Git):**
+**Final checkpoint SHA256 (`final_l3_mix.pt`, 1,441,513,491 bytes, distributed separately from Git):**
 `946503fc794f31432ea9b3075a980805227fd366b822139de90d5e65e960d0e9`
 
-To evaluate or generate from a saved checkpoint:
+For the exact-budget run, see [Hubble's configuration](reports/result_track_a_3b_v5_combined.json). Obtain the selected checkpoint through the course submission channel and place it under `runs/<run_name>/final_l3_mix.pt`. The following example verifies and evaluates Hubble from the repository root. The second example uses Webb.
+
 ```bash
+sha256sum -c final_3b/results/track_a_3b_v5_combined/final_l3_mix.sha256
+.venv/bin/python scripts/evaluate_loss.py --checkpoint runs/track_a_3b_v5_combined/final_l3_mix.pt --batch-size 20 --dtype bf16
+```
+
+To verify, evaluate or generate from Webb:
+```bash
+sha256sum -c final_3b/results/track_a_3b_v8_mhc4_no_x0/final_l3_mix.sha256
 .venv/bin/python scripts/evaluate_loss.py --checkpoint runs/track_a_3b_v8_mhc4_no_x0/final_l3_mix.pt --batch-size 20 --dtype bf16
 .venv/bin/python scripts/evaluate.py --checkpoint runs/track_a_3b_v8_mhc4_no_x0/final_l3_mix.pt --data-dir baselines/validation
 .venv/bin/python scripts/generate.py --checkpoint runs/track_a_3b_v8_mhc4_no_x0/final_l3_mix.pt --data-dir baselines/validation --prompt "The history of science shows that" --max-new-tokens 64 --temperature 0

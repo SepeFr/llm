@@ -1,6 +1,8 @@
 # Final Track A 3B Runs — `Webb` (`v8_mhc4_no_x0`), `Hubble` (`v5_combined`), and `Hubble ISO` (`v5_iso`)
 
-> **Budget:** Exact `2,999,910,400` predicted next-token targets (`18,310 × 163,840`, `seed = 1337`, random init, `1× RTX 3090 24 GB`, `BF16 + FA2 + Liger`, `6/6` canonical data hashes OK, `0` skipped steps) · **Target:** Frozen `val_l2` CE `≤ 3.008244` · **Flagship Result (`Webb`):** **`2.890307` CE (`−117.9 mN`, `PPL 18.00`, `+2.50 pp` macro 4-task accuracy)**.
+> **Retained schedule:** `2,999,910,400` predicted next-token targets (`18,310 × 163,840`, `seed = 1337`, random init, `1× RTX 3090 24 GB`, `BF16 + FA2 + Liger`, `6/6` canonical data hashes OK, `0` skipped steps) · **Target:** Frozen `val_l2` CE `≤ 3.008244` · **Flagship Result (`Webb`):** **`2.890307` CE (`−117.9 mN`, `PPL 18.00`, `+2.50 pp` macro 4-task accuracy)**.
+> **Exposure budget:** Hubble and Hubble ISO meet the exact budget. Webb replayed 10,321,920 targets for 3,010,232,320 total exposures (+0.344%). See [restart accounting](../README.md#webb-restart-and-token-accounting).
+>
 > **Full Reports:** Extended technical report ([`REPORT.md`](REPORT.md)) · Final 2-page CVPR report ([`report/main.pdf`](../report/main.pdf)).
 
 ![Final 3B Summary — Val CE Δ and Trajectory vs Baseline 3B](results/final_3b_summary.png)
@@ -54,7 +56,7 @@ We completed three full `3B` runs from random initialization:
 
 - Single seed (`1337`) evaluated on the public frozen `val_l2` development holdout and public zero-shot benchmarks.
 - While Hubble's `−52.0 mN` gain is decomposed at `3B` via `Hubble ISO`, the `−65.9 mN` jump from Hubble to Webb combines `PLE → backbone` reallocation, `LR 2.5×`, and `mHC4` (no `x0`); their individual contributions are isolated at `300M` in [Experiment 4](../esperimento_4/README.md) rather than separately at `3B`.
-- Total 3B RTX 3090 active compute across the three runs is `42.77` GPU-hours (`11.35 + 12.04 + 19.16 h` plus benchmark evaluations); Webb's `19.16 h` runtime reflects the inherent `4×` residual memory traffic of 4-stream `mHC4`.
+- The three runs used 42.55 active training GPU-hours plus about 0.22 GPU-hours for evaluation and plots. See [campaign costs](../reports/README.md#compute-accounting).
 
 ## 6. Artifacts & Reproduction
 
