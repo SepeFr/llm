@@ -62,12 +62,13 @@ OMP_NUM_THREADS=4 TORCHINDUCTOR_COMPILE_THREADS=4 PYTORCH_CUDA_ALLOC_CONF=expand
   --log-interval 10 --eval-interval 250 --eval-sequences 128 --save-interval 500 --seed 1337
 ```
 
-**Final checkpoint SHA256 (`final_l3_mix.pt`, 1,441,513,491 bytes, distributed separately from Git):**
-`946503fc794f31432ea9b3075a980805227fd366b822139de90d5e65e960d0e9`
+**Final checkpoint (`final_l3_mix.pt`, 1,441,513,491 bytes, hosted on [Google Drive](https://drive.google.com/drive/folders/1m06gwT1gqubF5dx_jie5XevrNAEyB9fb)):**
+- Direct file: [`final_l3_mix.pt`](https://drive.google.com/file/d/1DBOSSbNkJeNo6z1-VhQVAopG7Ujd2DqL/view?usp=sharing)
+- SHA256: `946503fc794f31432ea9b3075a980805227fd366b822139de90d5e65e960d0e9`
 
 ### Model checkpoints
 
-The [Webb release](https://github.com/SepeFr/llm/releases/tag/track-a-final) lists the checkpoint size and SHA256 checksum. The evaluation commands use the paths below.
+The **Webb** full training checkpoint (`final_l3_mix.pt`, 1.44 GB) and its checksum are hosted on [Google Drive (`MiniPLE-TrackA-Webb`)](https://drive.google.com/drive/folders/1m06gwT1gqubF5dx_jie5XevrNAEyB9fb). Download it to `runs/track_a_3b_v8_mhc4_no_x0/final_l3_mix.pt` and verify the SHA256 before running the evaluation commands below.
 
 | Model | Checkpoint path | SHA256 |
 |---|---|---|
