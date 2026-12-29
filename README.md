@@ -19,9 +19,11 @@ Webb reached **2.890307 CE** after 18,310 retained updates. At step 7,563, extre
 
 The [protocol](docs/PROTOCOL.md#what-counts-as-a-token) counts replay. The recorded 63 repeated batches (163,840 targets each) added **10,321,920 exposures** to the 2,999,910,400 retained targets, bringing Webb to **3,010,232,320 (+0.344%)**. Report and slide curves use retained targets. Webb has the lowest observed CE, but exceeds the strict exposure budget. **Hubble** achieved **2.956198 CE** at exactly 2,999,910,400 exposures without replay, compared with 3.008244 for the supplied baseline. See the [run log](final_3b/results/track_a_3b_v8_mhc4_no_x0/train.log#L813) and [Webb metadata](reports/result_track_a_3b_v8_mhc4_no_x0.json).
 
+The [pilot results](reports/pilot_comparisons.md) show how each of the 43 candidates compares with its control, with plots, summary statistics and links to the validation files.
+
 ### Compute across experiments
 
-We estimate **260.41 GPU-hours** across the archived campaign. Pilots, failed attempts and checks account for 217.64 hours. The three final runs used 42.55 training hours on RTX 3090 GPUs plus approximately 0.22 hours for separate evaluation and plotting. These totals combine different GPU models without speed normalization.
+We estimate **262.57 GPU-hours** across the archived campaign. Pilots, failed attempts and checks account for 219.81 hours. The three final runs account for 42.55 training hours on RTX 3090 GPUs plus approximately 0.22 hours for separate evaluation and plotting. These totals combine different GPU models without speed normalization.
 
 ![Training GPU-hours by experiment](reports/gpu_hours.png)
 
@@ -63,7 +65,17 @@ OMP_NUM_THREADS=4 TORCHINDUCTOR_COMPILE_THREADS=4 PYTORCH_CUDA_ALLOC_CONF=expand
 **Final checkpoint SHA256 (`final_l3_mix.pt`, 1,441,513,491 bytes, distributed separately from Git):**
 `946503fc794f31432ea9b3075a980805227fd366b822139de90d5e65e960d0e9`
 
-For the exact-budget run, see [Hubble's configuration](reports/result_track_a_3b_v5_combined.json). Obtain the selected checkpoint through the course submission channel and place it under `runs/<run_name>/final_l3_mix.pt`. The following example verifies and evaluates Hubble from the repository root. The second example uses Webb.
+### Model checkpoints
+
+The [Webb release](https://github.com/SepeFr/llm/releases/tag/track-a-final) lists the checkpoint size and SHA256 checksum. The evaluation commands use the paths below.
+
+| Model | Checkpoint path | SHA256 |
+|---|---|---|
+| Hubble (exact budget) | `runs/track_a_3b_v5_combined/final_l3_mix.pt` | [checksum](final_3b/results/track_a_3b_v5_combined/final_l3_mix.sha256) |
+| Hubble ISO (exact budget) | `runs/track_a_3b_v5_iso/final_l3_mix.pt` | [checksum](final_3b/results/track_a_3b_v5_iso/final_l3_mix.sha256) |
+| Webb (includes replay) | `runs/track_a_3b_v8_mhc4_no_x0/final_l3_mix.pt` | [checksum](final_3b/results/track_a_3b_v8_mhc4_no_x0/final_l3_mix.sha256) |
+
+Run these commands from the repository root for [Hubble](reports/result_track_a_3b_v5_combined.json). Stop if the checksum fails.
 
 ```bash
 sha256sum -c final_3b/results/track_a_3b_v5_combined/final_l3_mix.sha256

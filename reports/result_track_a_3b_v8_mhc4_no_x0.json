@@ -44,7 +44,7 @@
     "optimizer_and_schedule": "Muon (peak_lr=2.0e-3, momentum=0.95, ns_steps=5, wd=0.1) + AdamW (peak_lr=1.5e-3, beta1=0.9, beta2=0.95, wd=0.0); WSD with 10M warmup (62 steps), 2.1B stable, 900M linear cooldown",
     "precision": "bfloat16 (FlashAttention-2 + Liger fused CE + custom Triton N=4 mHC & log-domain Sinkhorn kernels)",
     "eval_grid_tokens": 40960000,
-    "all_attempts_gpu_hours": 260.41,
+    "all_attempts_gpu_hours": 262.57,
     "this_run_gpu_hours": 19.1559
   },
   "evaluation": {
@@ -208,7 +208,7 @@
     "gpu_model_and_uuid": "NVIDIA GeForce RTX 3090 (GPU-8fc67da2-0e4f-1086-fa46-96424c1555ff)",
     "gpu_power_clock_policy": "350.00 W default",
     "driver_cuda_pytorch": "Driver 595.99.02 / CUDA 12.8 / torch==2.8.0+cu128 / flash-attn==2.8.3 / liger-kernel==0.8.4",
-    "package_versions_file": "requirements.txt + requirements-eval.txt (lm_eval @ d6de81643928d653435c431bae19945d41d06b76)",
+    "package_versions_file": "requirements.txt + requirements-eval.txt (lm_eval @ d6de81643928d653435c431bae19945d41d32520)",
     "compile_and_thread_settings": "torch.compile(mode=max-autotune-no-cudagraphs), OMP_NUM_THREADS=4, TORCHINDUCTOR_COMPILE_THREADS=4, PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True"
   },
   "correctness_checks": [

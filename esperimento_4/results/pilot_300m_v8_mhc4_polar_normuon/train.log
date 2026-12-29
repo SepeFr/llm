@@ -1,0 +1,67 @@
+device: cuda; autocast dtype: torch.float16
+trainable parameters: 160,795,280 (160.795M) | deployed: 160,795,280 | auxiliary: 0
+position encoding: local=RoPE; global=NoPE
+architecture: n_layers=20; d_model=768; ple_dim=16; n_heads=12; n_kv_heads=4
+attention layout: GGLLLGLLLGLLLGLLLGLG
+attention windows: local=256; global/context=2048
+MLP: type=relu2; hidden width (d_ff)=2928
+learned attention sinks: 240 (one logit per head)
+attention output gate: none (bias=False)
+cross-layer residuals: value_residual=False; x0_residual=True
+mHC hyper-connections: streams=4; sinkhorn_iters=20; v_embed_dim=0
+causal ngram PLE: mode=none; buckets=32,768
+multi-token prediction: mode=none; weight=0.2; soft_alpha=0.5; hidden_dim=1280
+cooldown schedule: linear
+optimizer muon: 122,142,720 parameters; peak_lr=0.002; decay=0.1; cautious_wd=False; normuon=True; polar_express=True
+optimizer adamw: 38,652,560 parameters; peak_lr=0.0015; decay=0.0
+effective tokens/update: 163,840
+stable LR: 1,282 steps (210,042,880 predicted tokens; requested 210,042,880)
+data mix starts: step 916 after 150,077,440 tokens
+decay:   550 steps (90,112,000 predicted tokens; requested 90,112,000)
+total:   1,832 steps (300,154,880 predicted tokens)
+warmup:  31 steps (5,079,040 predicted tokens; requested 5,000,000) -> peak LR 1.50e-03
+uniform-prediction NLL baseline: log(V)=10.3972
+sampled softmax (PR #360 schedule): step 0: P=10,240, step 1,045: P=14,336, step 1,282: full
+validation loss remains full-vocabulary cross entropy
+compiling model with torch.compile(mode='default') ...
+W1211 05:00:41.483000 1 .venv/lib/python3.12/site-packages/torch/_inductor/utils.py:1436] [19/0] Not enough SMs to use max_autotune_gemm mode
+step      1/1832 | stable-L2          | tokens     0.2M | loss 9.3906 | lr 4.84e-05 | grad 1.82 | softmax P=10,240 | 2,480 tok/s | peak 5.57/5.63 GiB
+W1211 05:02:39.307000 1 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:1016] [19/16] torch._dynamo hit config.recompile_limit (16)
+W1211 05:02:39.307000 1 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:1016] [19/16]    function: 'update_bucket' (/workspace/muon.py:48)
+W1211 05:02:39.307000 1 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:1016] [19/16]    last reason: 19/15: tensor 'buffers[0]' size mismatch at index 0. expected 768, actual 256
+W1211 05:02:39.307000 1 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:1016] [19/16] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1211 05:02:39.307000 1 .venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py:1016] [19/16] To diagnose recompilation issues, see https://pytorch.org/docs/main/torch.compiler_troubleshooting.html.
+Traceback (most recent call last):
+  File "/workspace/train.py", line 1538, in <module>
+    main()
+  File "/workspace/train.py", line 1375, in main
+    step_optimizer_with_scaler(
+  File "/workspace/train.py", line 646, in step_optimizer_with_scaler
+    scaler.step(optimizer)
+  File "/workspace/.venv/lib/python3.12/site-packages/torch/amp/grad_scaler.py", line 465, in step
+    retval = self._maybe_opt_step(optimizer, optimizer_state, *args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/.venv/lib/python3.12/site-packages/torch/amp/grad_scaler.py", line 360, in _maybe_opt_step
+    retval = optimizer.step(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/.venv/lib/python3.12/site-packages/torch/optim/optimizer.py", line 516, in wrapper
+    out = func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/.venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 120, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/muon.py", line 222, in step
+    updates = kernel(weights, gradients, buffers, self._lr,
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/.venv/lib/python3.12/site-packages/torch/_dynamo/eval_frame.py", line 736, in compile_wrapper
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/workspace/.venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py", line 1495, in __call__
+    return self._torchdynamo_orig_callable(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/.venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py", line 629, in __call__
+    return _compile(
+           ^^^^^^^^^
+  File "/workspace/.venv/lib/python3.12/site-packages/torch/_dynamo/convert_frame.py", line 1033, in _compile
+    raise FailOnRecompileLimitHit(
+torch._dynamo.exc.FailOnRecompileLimitHit: recompile_limit reached with one_graph=True. Excessive recompilations can degrade performance due to the compilation overhead of each recompilation. To monitor recompilations, enable TORCH_LOGS=recompiles. If recompilations are expected, consider increasing torch._dynamo.config.cache_size_limit to an appropriate value.

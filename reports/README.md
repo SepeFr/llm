@@ -4,6 +4,8 @@ This folder contains the initial Track A experiment proposal, technical root-cau
 
 For the final 2-page CVPR submission report see [`report/main.pdf`](../report/main.pdf); for the extended `3B` technical report see [`final_3b/REPORT.md`](../final_3b/REPORT.md).
 
+The [pilot comparisons](pilot_comparisons.md) cover all 43 candidates across Experiments 1–4, including 1B.
+
 ## Verified 3B Result Metadata (`templates/result.json`)
 
 | File | Model | Frozen Val CE ↓ | Parameters |
@@ -18,12 +20,13 @@ The [ledger](gpu_hours.csv) covers 57 archived training logs across Experiments 
 
 | Scope | GPU-hours | Basis |
 |---|---:|---|
-| Logged training segments | 258.20 | Sum of start-to-last-event intervals from [load_run](../scripts/analyze_runs.py), including failed and partial attempts |
-| Training after correcting one incomplete log | 260.19 | 217.64 development + 42.55 final |
+| Development and checks | 219.81 | Includes smoke tests, failures, retries and the completed v11 run |
+| Final training | 42.55 | Hubble ISO, Hubble and Webb |
+| All logged training | 262.35 | Sum of unrounded start-to-last-event intervals from [load_run](../scripts/analyze_runs.py) |
 | Separate final evaluation and plots | ~0.22 | [Final report §6](../final_3b/REPORT.md#compute-ledger), estimated |
-| **Campaign including evaluation** | **~260.41** | Sum of the previous two rows |
+| **Campaign including evaluation** | **~262.57** | Training plus evaluation, rounded after summation |
 
-The archived [G1 pilot](../esperimento_1/results/pilot_300m_v2_g1_2A_fullmlp/metrics.jsonl) ends at step 840. We replace its partial 1.504 hours with the 3.489 hours in the [original ledger](PROPOSAL_TRACK_A.md#L212). Each restart counts as a separate active segment, excluding downtime. A completion event indicates that the trainer finished, even if the run diverged. We count shared controls once, including Hubble in Experiment 2. Totals exclude supplied baselines, preparation, unlogged work after the last event, and standalone profiling or tests outside the archived logs. GPU-hours measure time across devices of different speeds.
+The [G1 full-width pilot](../esperimento_1/results/pilot_300m_v2_g1_2A_fullmlp/metrics.jsonl) uses 3.516 GPU-hours. The [v11 log](../esperimento_4/results/pilot_300m_v11_mhc4_no_x0_repeat8to11/metrics.jsonl) covers all 1,832 steps. Each restart counts as a separate active segment, excluding downtime. A completion event marks the end of training, including runs that diverge. We count shared controls once, including Hubble in Experiment 2. Totals exclude supplied baselines, preparation, unlogged work after the last event, and standalone profiling or tests outside the archived logs. GPU-hours measure time across devices of different speeds.
 
 ## Reading the result files
 

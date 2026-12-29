@@ -209,7 +209,7 @@ Following `docs/TRACKS.md` ("start with one mechanism... isolate one change") an
 | `sanity_100step_liger_fp16_fix` | Post-fix 100-step verification (Control) | 1337 | `16.38M` | `0.223` | **PASS** (`val 6.2921`, `0` skips) | Re-launched clean `v2` pilots |
 | `pilot_300m_v2_control` | **Formal Local `1.0×` Control** (`6e-4 / 8e-4`, `146.5M`) | 1337 | `300.15M` | `3.277` | **Complete (`val 3.506998`, `ppl 33.35`)** | Formal local baseline for Exp 1 & 1B |
 | `pilot_300m_v2_g1_2B_isoparam` | Exp 1: `G1-elem`, `d_ff=2816` (`1.0×` LR, iso-param) | 1337 | `300.15M` | `3.329` | Complete (`val 3.516203`, **`+0.0092`**) | Falsified at iso-param `1.0×` LR |
-| `pilot_300m_v2_g1_2A_fullmlp` | Exp 1: `G1-elem`, `d_ff=3072` (`1.0×` LR, `+4.03%`) | 1337 | `300.15M` | `3.489` | Complete (`val 3.507568`, **`+0.0006`** tie, `evaluate_loss.py` verified) | Confirmed tie at `1.0×` LR |
+| `pilot_300m_v2_g1_2A_fullmlp` | Exp 1: `G1-elem`, `d_ff=3072` (`1.0×` LR, `+4.03%`) | 1337 | `300.15M` | `3.516` | Complete (`val 3.507568`, **`+0.0006`** tie, `evaluate_loss.py` verified) | Confirmed tie at `1.0×` LR |
 | `pilot_300m_v3_lr15x_control` | **Exp 1B: Control @ `1.5×` LR (`9e-4 / 1.2e-3`, `146.5M`)** | 1337 | `300.15M` | `3.253` | **Complete (`val 3.445494`, `-0.0615`!)** | **Promoted to Exp 2 working baseline!** |
 | `pilot_300m_v3_lr15x_g1_2A` | Exp 1B: `G1-2A` @ `1.5×` LR (`9e-4 / 1.2e-3`, `152.4M`) | 1337 | `300.15M` | `3.48` *(approx)* | **Complete (`val 3.443005`, `-0.0025` vs `v3_ctrl`, `ppl 31.28`)** | Marginal `-0.0025` for `+4.03%` params; keep Control for Exp 2 |
 | `pilot_300m_v4_cooldown_sqrt` | Exp 2A-1: WSD `1 - sqrt(t)` branch from `stage1_end.pt` | 1337 | `300.15M` *(90M branch)* | `~1.0` *(est.)* | Queued (Job 1/8) | Keep if `≤ 3.4405` (`Δ ≤ -0.005`) |
@@ -222,3 +222,15 @@ Following `docs/TRACKS.md` ("start with one mechanism... isolate one change") an
 | `pilot_300m_v4_dff3696` | Exp 2A-8: Wide MLP `d_ff=3696` (`160.87M`, `+9.81%`) | 1337 | `300.15M` | `~3.55` *(est.)* | Queued (Job 8/8) | Compare peak legal cap vs `3648` |
 | `pilot_300m_v5_combined` | Exp 2B: Stack verified Phase A winners (`Δ ≤ -0.005`) | 1337 | `300.15M` | `~3.5` *(est.)* | Planned after Phase A | Confirm synergy before 3B |
 | `candidate_3b_final` | **Final Track A 3B Run** (winning verified recipe) | 1337 | `2,999.91M` | `~34.0` *(est.)* | Planned after Phase B | Target `< 3.008244` + full 4-task eval |
+
+## Pilot selection and full-scale results
+
+The [comparison table](pilot_comparisons.md) reports the results behind each selection. Hardware and precision vary across experiments.
+
+1. **Parameter allocation.** Neither causal bigram embeddings nor multi-token prediction improves on Hubble by more than 5 mN. Experiment 4 tests whether shifting parameters from lookup tables to shared transformations reduces validation CE.
+2. **Residual streams.** Each completed pilot uses 300,154,880 targets and seed 1337. In the 20-layer model with 768 embedding dimensions and PLE width 16, four dynamic mHC streams with FFN width 2,928 reduce CE by 26.61 mN relative to the single-stream control with FFN width 3,024. Removing the initial residual reduces CE by another 5.26 mN. We keep standard Muon because the alternative optimizer improves CE by only 2.99 mN without that residual.
+3. **Full-scale evaluation.** Hubble, Hubble ISO and Webb train from random initialization. On the frozen 128 × 2048 validation set, Webb scores 2.890307 CE with 10,321,920 repeated exposures above the 2,999,910,400 target budget. Hubble scores 2.956198 at the exact budget. See the [restart record](../README.md#webb-restart-and-token-accounting), [full-scale results](../final_3b/REPORT.md) and [compute ledger](gpu_hours.csv).
+
+### Experiment 4 commits
+
+The results are archived in `1c323b1` (A), `0240a16` (B–C), `376161d` (D–E and v8), `2d8bc8d` (v9) and `712ac8b` (v9–v11, partial v11).

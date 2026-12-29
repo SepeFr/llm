@@ -26,12 +26,14 @@ To separate architectural value from parameter count within the Track A `±10%` 
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | **`v2_control`** | Stock (`144` sinks, `d_ff=3072`) | `146,496,016` | **`3.506998`** | `0.000000` | **`33.35`** | `3.277` | `0` | Control |
 | `v2_g1_2B_isoparam` | `G1-elem` (no sink, `d_ff=2816`) | `146,495,872` | `3.516203` | `+0.009205` (`+9.2 mN`) | `33.66` | `3.310` | `0` | Falsified |
-| `v2_g1_2A_fullmlp` | `G1-elem` (no sink, `d_ff=3072`) | `152,394,112` | `3.507568` | `+0.000570` (`+0.6 mN`) | `33.37` | `3.489` | `0` | Neutral |
+| `v2_g1_2A_fullmlp` | `G1-elem` (no sink, `d_ff=3072`) | `152,394,112` | `3.507568` | `+0.000570` (`+0.6 mN`) | `33.37` | `3.516` | `0` | Neutral |
 
 *(Historical reference: a matched stock 300M control on RTX 3070 Ti BF16 + FA2 is also archived in `results/pilot_baseline_300m_rtx3070ti/`.)*
 
 ![v2 Control Losses](results/pilot_300m_v2_control/losses.png)
 ![v2 G1-2B Iso-Param Losses](results/pilot_300m_v2_g1_2B_isoparam/losses.png)
+
+**G1 full-width pilot.** The [final checkpoint](results/pilot_300m_v2_g1_2A_fullmlp/train.log) achieves [3.507568 validation CE](results/pilot_300m_v2_g1_2A_fullmlp/validation.json) at [step 1,832](results/pilot_300m_v2_g1_2A_fullmlp/metrics.jsonl). The launcher exits with code 2 because of an [unmatched quote](results/pilot_300m_v2_g1_2A_fullmlp/queue_tail.log) after the checkpoint save.
 
 ## 4. Analysis & Ablations
 

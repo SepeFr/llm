@@ -1,0 +1,21 @@
+device: cuda; autocast dtype: torch.float16
+trainable parameters: 160,873,012 (160.873M) | deployed: 160,873,012 | auxiliary: 0
+position encoding: local=RoPE; global=NoPE
+architecture: n_layers=18; d_model=640; ple_dim=64; n_heads=8; n_kv_heads=2
+attention layout: GGLLLGLLLGLLLGLLLG
+attention windows: local=256; global/context=2048
+MLP: type=relu2; hidden width (d_ff)=3696
+learned attention sinks: 144 (one logit per head)
+attention output gate: none (bias=False)
+cross-layer residuals: value_residual=False; x0_residual=True
+causal ngram PLE: mode=none; buckets=32,768
+multi-token prediction: mode=none; weight=0.2; soft_alpha=0.5; hidden_dim=1280
+cooldown schedule: linear
+optimizer muon: 102,113,280 parameters; peak_lr=0.0016; decay=0.1
+optimizer adamw: 58,759,732 parameters; peak_lr=0.0012; decay=0.0
+Traceback (most recent call last):
+  File "/workspace/train.py", line 1454, in <module>
+    main()
+  File "/workspace/train.py", line 952, in main
+    raise ValueError("Token budgets and accumulation must complete both data-mixture cycles")
+ValueError: Token budgets and accumulation must complete both data-mixture cycles

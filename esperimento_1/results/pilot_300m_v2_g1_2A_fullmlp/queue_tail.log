@@ -1,0 +1,3 @@
+  validation L2 loss: 3.5076 | ppl 33.37
+saved runs/pilot_300m_v2_g1_2A_fullmlp/final_l3_mix.pt
+scripts/train_rtx2070.sh: line 116: unexpected EOF while looking for matching `"'

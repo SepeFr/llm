@@ -211,7 +211,7 @@ Pairwise two-sided **Wald z-tests** computed from `lm_eval` standard errors (`fi
   - `track_a_3b_v5_iso`: `11.35` GPU-h training (`40,872 s`) + `~0.04` GPU-h eval/plots (`0` interruptions, `0` replayed tokens).
   - `track_a_3b_v8_mhc4_no_x0`: `19.16` GPU-h active training (`68,961 s`; `20.52 h` wall-clock including step-`7,563` Sinkhorn fix & resume from `latest.pt` step `7,500`, `63` replayed steps / `10.32M` tokens) + `~0.08` GPU-h eval/plots.
   - **Total 3B compute:** **`~42.77` RTX-3090 GPU-hours**.
-- **Development runs.** Experiments 1–4 including 1B, setup, failures and partial runs account for an estimated 217.64 GPU-hours. The [campaign ledger](../reports/README.md#compute-accounting) estimates 260.41 GPU-hours including the three final runs and their evaluations.
+- **Development runs.** Experiments 1–4 including 1B, setup, failures and partial runs account for an estimated 219.81 GPU-hours. The [campaign ledger](../reports/README.md#compute-accounting) estimates 262.57 GPU-hours including the three final runs and their evaluations.
 - **Data preparation:** `~38 min` CPU/network once (`data/ultrafineweb_3b`, reused identically across all runs).
 - **Inherited pretraining:** `0` tokens (all runs initialized from random weights).
 
@@ -250,4 +250,5 @@ Pairwise two-sided **Wald z-tests** computed from `lm_eval` standard errors (`fi
 - Jordan, K. et al. (2024). *Muon optimizer & modded-nanogpt (`x0` residual scaling)*.
 - Hägele, A. et al. (2024). *Scaling Laws and Compute-Optimal Training Beyond Fixed Training Durations (WSD schedule)*.
 - Hu, S. et al. (2024). *MiniCPM: Unveiling the Potential of Small Language Models with Scalable Training Strategies*.
-- Evaluation harness: `lm-evaluation-harness` @ `d6de81643928d653435c431bae19945d41d06b76` (`Rowan/hellaswag`, `baber/piqa`, `allenai/ai2_arc`).
+- Evaluation harness: `lm-evaluation-harness` @ `d6de81643928d653435c431bae19945d41d32520` (`Rowan/hellaswag`, `baber/piqa`, `allenai/ai2_arc`).
+  The [requirements file](../requirements-eval.txt) pins this revision. The Hubble and Webb logs record the same hash.

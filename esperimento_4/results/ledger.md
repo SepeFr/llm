@@ -3,7 +3,7 @@
 | Run | Ultimo step | CE finale | Parametri | Ore log | Segmenti | Step ripetuti¹ | GiB alloc./ris. |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | [v10_mhc4_no_x0_polar_normuon](pilot_300m_v10_mhc4_no_x0_polar_normuon/metrics.jsonl) | 1832 | 3.311879 | 160795240 | 10.128 | 1 | 0 | 6.17 / 6.35 |
-| [v11_mhc4_no_x0_repeat8to11](pilot_300m_v11_mhc4_no_x0_repeat8to11/metrics.jsonl) | 1510 | — | 160795240 | 9.784 | 1 | 0 | 7.03 / 7.19 |
+| [v11_mhc4_no_x0_repeat8to11](pilot_300m_v11_mhc4_no_x0_repeat8to11/metrics.jsonl) | 1832 | 3.322440 | 160795240 | 11.922 | 1 | 0 | 7.03 / 7.19 |
 | [v7_combined](pilot_300m_v7_combined/metrics.jsonl) | 1832 | 3.352985 | 160871484 | 4.081 | 1 | 0 | 7.22 / 7.34 |
 | [v7_decay45pct](pilot_300m_v7_decay45pct/metrics.jsonl) | 1832 | 3.393755 | 160873012 | 3.350 | 1 | 0 | 7.01 / 7.07 |
 | [v7_full_softmax](pilot_300m_v7_full_softmax/metrics.jsonl) | 1832 | 3.392631 | 160873012 | 4.019 | 1 | 0 | 6.58 / 6.63 |
